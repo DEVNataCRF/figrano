@@ -1,6 +1,6 @@
 {
   "name": "figrano",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Figrano: atendimento automático de pedidos pelo WhatsApp para restaurantes",
   "main": "src/main/main.js",
   "private": true,
