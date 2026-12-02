@@ -1,0 +1,14 @@
+{
+  // Site de pedidos (delivery) da Sabores da Sil: Next com exportação estática (pasta out/) no
+  // Cloudflare Workers Static Assets. Endereço final: pedidos.saboresdasil.com.br.
+  // Build de produção (os dados da Sil vêm do .env.local; estes dois sobrepõem):
+  //   NEXT_PUBLIC_API_URL=https://api.saboresdasil.com.br/api/v1 NEXT_PUBLIC_BUFFET_URL=https://saboresdasil.com.br npm run build
+  // Publicar: npx wrangler deploy (nesta pasta). Cabeçalhos de segurança: public/_headers.
+  "name": "sabores-pedidos",
+  "compatibility_date": "2026-11-30",
+  "assets": {
+    "directory": "./out",
+    "not_found_handling": "404-page"
+  },
+  "workers_dev": true
+}
