@@ -1,6 +1,7 @@
 'use strict';
 
 const { randomBytes, randomUUID } = require('node:crypto');
+const { etaRanges } = require('./comanda-dados');
 
 /**
  * Ligação do Figrano com a plataforma Sabores da Sil (API única de festa + delivery).
@@ -379,8 +380,11 @@ class Platform {
       override: c.override || null,
       deliveryFee: c.deliveryFee,
       neighborhoods: Array.isArray(c.neighborhoods) ? c.neighborhoods : [],
+      // Lista = exceções (ex.: Horto R$ 4); o resto da cidade paga a taxa única
+      servesOtherNeighborhoods: c.servesOtherNeighborhoods === true,
       minOrder: c.minOrder,
       prepMinutes: c.prepMinutes,
+      eta: etaRanges(c),
       payments: c.payments.map((p) => PAYMENT_LABELS[p]).filter(Boolean),
       delivery: c.acceptsDelivery,
       pickup: c.acceptsPickup,
@@ -398,7 +402,7 @@ class Platform {
           name: item.name,
           description: item.description || '',
           price: item.price,
-          available: true,
+          available: item.soldOut !== true,
         });
       }
     }
@@ -433,6 +437,8 @@ class Platform {
       source: { SITE: 'online', WHATSAPP: 'bot', COUNTER: 'manual' }[order.source] || 'bot',
       createdAt: new Date(order.createdAt).getTime(),
       acceptedAt: order.acceptedAt || null,
+      courier: order.courier ? { id: order.courier.id, name: order.courier.name, phone: String(order.courier.phone || '').replace(/\D/g, '') } : null,
+      gift: order.gift || null,
     };
   }
 
@@ -457,6 +463,14 @@ class Platform {
   /** Aceita o pedido (vai para a cozinha, "Em preparo"); devolve o pedido atualizado da API. */
   async acceptOrder(orderId) {
     return this.request('PATCH', `/delivery/orders/${encodeURIComponent(orderId)}/status`, { status: 'PREPARING' });
+  }
+
+  /** Brinde do pedido 100, 200... escolhido pelo cliente no WhatsApp. */
+  async chooseGift(orderId, choice) {
+    const order = await this.request('POST', `/delivery/orders/${encodeURIComponent(orderId)}/gift`, { choice });
+    this.orders = this.orders.map((o) => (o.id === order.id ? order : o));
+    this.onEvent({ type: 'orders' });
+    return order;
   }
 
   async submitReview(orderId, rating, comment) {

@@ -185,6 +185,7 @@ ${a.neighborhood ? `<div class="bairro wrap">${escapeHtml(a.neighborhood)}</div>
 ${a.street ? `<div class="street wrap">${escapeHtml(a.street)}</div>` : ''}
 ${a.reference ? `<div class="ref wrap">Compl./ref.: ${escapeHtml(a.reference)}</div>` : ''}
 ${name || phone ? `<div class="client wrap">${escapeHtml(name)}${name && phone ? '<br>' : ''}${phone ? `<span class="phone">${escapeHtml(phone)}</span>` : ''}</div>` : ''}
+${data.courier ? `<div class="ref wrap">Entregador: ${escapeHtml(data.courier)}</div>` : ''}
 ${hasWhere ? '<div class="rule"></div>' : ''}
 ${itemsWithValues(data)}
 ${orderNotes(data)}

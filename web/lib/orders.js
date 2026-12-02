@@ -12,14 +12,41 @@ export const MAX_SAVED_ORDERS = 10;
  * Entrega: janela "entre X e Y" (fim do preparo até o caminho). Retirada: "pronto por volta das X".
  * `lateAfter`: passou disso, a página avisa que está demorando.
  */
-export function etaOf(order, prepMinutes) {
-  const prep = Number(prepMinutes) || 0;
+export function etaOf(order, timing) {
   const start = order?.acceptedAt || order?.createdAt;
-  if (prep <= 0 || !start) return null;
-  const base = new Date(start).getTime() + (prep + (Number(order.delayMinutes) || 0)) * MIN;
-  const delivery = order.mode === 'DELIVERY';
-  const to = base + (delivery ? DELIVERY_TRAVEL_MINUTES * MIN : 0);
-  return { kind: delivery ? 'window' : 'ready', from: new Date(base), to: new Date(to), lateAfter: new Date(to + 5 * MIN) };
+  const delivery = order?.mode === 'DELIVERY';
+  // `timing`: tempos da loja (etaRanges) ou, no formato antigo, só os minutos de preparo
+  const ranges = typeof timing === 'object' && timing ? timing : null;
+  const prep = ranges ? 0 : Number(timing) || 0;
+  const range = ranges ? ranges[delivery ? 'delivery' : 'pickup'] : prep > 0 ? { min: prep, max: prep + (delivery ? DELIVERY_TRAVEL_MINUTES : 0) } : null;
+  if (!range || range.min <= 0 || !start) return null;
+  const delay = (Number(order.delayMinutes) || 0) * MIN;
+  const from = new Date(start).getTime() + range.min * MIN + delay;
+  // Retirada no formato antigo: "pronto por volta das X" (sem janela)
+  const to = ranges ? new Date(start).getTime() + Math.max(range.min, range.max) * MIN + delay : from + (delivery ? DELIVERY_TRAVEL_MINUTES * MIN : 0);
+  return { kind: delivery ? 'window' : 'ready', from: new Date(from), to: new Date(to), lateAfter: new Date(to + 5 * MIN) };
+}
+
+/**
+ * Tempos da loja vindos da configuração do delivery: entrega de `prepMinutes` a
+ * `deliveryMaxMinutes`; retirada de `pickupMinutes` a `pickupMaxMinutes`. Sem os campos novos,
+ * vale o de sempre (preparo até preparo + 15, nos dois).
+ */
+export function etaRanges(config) {
+  const prep = Number(config?.prepMinutes) || 0;
+  const pickup = Number(config?.pickupMinutes) || prep;
+  const max = (value, min) => Math.max(min, Number(value) || min + DELIVERY_TRAVEL_MINUTES);
+  return {
+    delivery: { min: prep, max: max(config?.deliveryMaxMinutes, prep) },
+    pickup: { min: pickup, max: max(config?.pickupMaxMinutes, pickup) },
+  };
+}
+
+/** "60–70 min" no topo do site: a da entrega (ou a da retirada, se a loja só faz retirada). */
+export function etaFact(store) {
+  const range = store?.delivery === false && store?.pickup ? store?.eta?.pickup : store?.eta?.delivery;
+  if (!range || range.min <= 0) return null;
+  return range.max > range.min ? `${range.min}–${range.max} min` : `${range.min} min`;
 }
 
 /** Guarda o pedido no topo da lista do aparelho, sem repetir e sem passar do limite. */

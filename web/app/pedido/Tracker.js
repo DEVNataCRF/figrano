@@ -2,9 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { money, whatsappLink } from '../../lib/format.js';
-import { PAYMENT_LABELS, fetchMenu, trackOrder } from '../../lib/api.js';
+import { PAYMENT_LABELS, chooseGift, fetchMenu, trackOrder } from '../../lib/api.js';
 import { contactOf } from '../../lib/store.js';
-import { continueText, etaOf, nextPollDelay, timelineOf } from '../../lib/orders.js';
+import { continueText, etaOf, etaRanges, nextPollDelay, timelineOf } from '../../lib/orders.js';
 import StorePhoto from '../StorePhoto.js';
 
 function readStorage(key) {
@@ -46,7 +46,7 @@ export default function Tracker({ id, suffix, justPlaced = false }) {
         // Fotos pelo nome do item: o pedido guarda o nome do dia em que foi feito
         const photos = new Map();
         for (const c of m.categories || []) for (const i of c.items || []) if (i.photoUrl) photos.set(i.name, i.photoUrl);
-        setStore({ name: m.companyName, whatsapp: m.whatsappPhone, prepMinutes: m.config.prepMinutes, owner: m.ownerName || '', photos });
+        setStore({ name: m.companyName, whatsapp: m.whatsappPhone, prepMinutes: m.config.prepMinutes, eta: etaRanges(m.config), owner: m.ownerName || '', photos });
       })
       .catch(() => {});
   }, []);
@@ -124,7 +124,7 @@ export default function Tracker({ id, suffix, justPlaced = false }) {
   const link = whatsappLink(store.whatsapp, `Olá! Sobre o pedido #${order.number}`);
   const continueLink = whatsappLink(store.whatsapp, continueText(order.number));
   const delay = Number(order.delayMinutes) || 0;
-  const eta = !finished && !['NEW', 'AWAITING_PIX'].includes(order.status) ? etaOf(order, store.prepMinutes) : null;
+  const eta = !finished && !['NEW', 'AWAITING_PIX'].includes(order.status) ? etaOf(order, store.eta ?? store.prepMinutes) : null;
   const late = Boolean(eta) && now > eta.lateAfter.getTime();
   const lines = order.items?.length
     ? order.items.map((i) => ({ name: i.name, qty: i.quantity, price: i.unitPrice, notes: i.notes, extras: (i.options || []).map((o) => `${o.quantity}x ${o.name}`) }))
@@ -174,6 +174,14 @@ export default function Tracker({ id, suffix, justPlaced = false }) {
             </a>
           )}
         </section>
+      )}
+
+      {order.gift && order.status !== 'CANCELED' && (
+        <GiftBox gift={order.gift} number={order.number} done={order.status === 'DONE'} onChoose={async (choice) => {
+          const res = await chooseGift(id, suffix, choice);
+          setOrder((current) => (current ? { ...current, gift: res.gift } : current));
+          void load();
+        }} />
       )}
 
       {order.status === 'AWAITING_PIX' && order.pix && <PixBox pix={order.pix} number={order.number} who={who} />}
@@ -258,6 +266,51 @@ export default function Tracker({ id, suffix, justPlaced = false }) {
 /** Ícone do WhatsApp dos botões verdes. */
 function WhatsAppIcon() {
   return <svg className="wa-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2c-1.5 0-3-.4-4.3-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3c-.2.3-.9.9-.9 2.2s1 2.6 1.1 2.7c.1.2 1.9 2.9 4.6 4 1.7.7 2.4.8 3.2.7.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.1-1.2l-.5-.3Z" /></svg>;
+}
+
+/**
+ * Brinde do pedido 100, 200...: a escolha é obrigatória (um dos brindes). Escolhido, mostra o que
+ * vai junto; para trocar, só falando com a loja.
+ */
+function GiftBox({ gift, number, done, onChoose }) {
+  const [picked, setPicked] = useState('');
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState('');
+  if (gift.choice) {
+    return (
+      <section className="card gift gift--chosen" aria-labelledby="gift-title">
+        <h2 id="gift-title">🎁 Brinde do pedido {gift.milestone}</h2>
+        <p>Vai junto com o seu pedido: <strong>{gift.choice}</strong>.</p>
+      </section>
+    );
+  }
+  if (done) return null;
+  async function send(e) {
+    e.preventDefault();
+    if (!picked) { setError('Escolha um dos brindes.'); return; }
+    setSending(true);
+    setError('');
+    try { await onChoose(picked); } catch (err) { setError(err.message); } finally { setSending(false); }
+  }
+  return (
+    <section className="card gift" aria-labelledby="gift-title">
+      <h2 id="gift-title">{number === gift.milestone ? `🎉 Você fez o pedido ${gift.milestone}!` : '🎉 Você ganhou um brinde!'}</h2>
+      <p>Seu pedido #{number} ganhou um brinde. Escolha um:</p>
+      <form onSubmit={send}>
+        <fieldset className="choice choice--stack gift__options">
+          <legend className="sr-only">Escolha o seu brinde</legend>
+          {gift.options.map((option) => (
+            <label key={option}>
+              <input type="radio" name="brinde" value={option} checked={picked === option} onChange={() => setPicked(option)} />
+              {option}
+            </label>
+          ))}
+        </fieldset>
+        {error && <p className="error" role="alert">{error}</p>}
+        <button type="submit" className="btn btn--primary btn--block" disabled={sending}>{sending ? 'Enviando…' : 'Quero este brinde'}</button>
+      </form>
+    </section>
+  );
 }
 
 /** Pix copia e cola + envio do comprovante. Sem o comprovante, o pedido não vai para a cozinha. */

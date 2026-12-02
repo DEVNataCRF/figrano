@@ -14,12 +14,13 @@ const { menuText, money } = require('./robo/format');
 const { statusAviso, reviewRequest, receivedMessage, awaitingPixMessage, pixConfirmedMessage, delayMessage } = require('./robo/avisos');
 const { createAutoAccept } = require('./auto-accept');
 const { handoffGreeting } = require('./robo/saudacao');
+const { giftQuestion } = require('./robo/brinde');
 const { SerialQueue, SendQueue } = require('./queues');
 const { WhatsApp } = require('./whatsapp');
 const { iconPng, alertDotPng } = require('./icon');
 const QRCode = require('qrcode');
 const { renderReceipt, customerKind, KINDS, paperOf, pageHeightMicrons } = require('./comanda');
-const { mapsUrl } = require('./comanda-dados');
+const { mapsUrl, etaRanges, paymentInstructions, displayPhone } = require('./comanda-dados');
 const { exampleOrder } = require('./comanda-exemplo');
 const { startUpdater } = require('./updater');
 const { Platform } = require('./platform');
@@ -432,6 +433,15 @@ async function onPlatformEvent(event) {
   const shop = platform.storeSettings(store.settings.store);
   const messageContext = () => ({ storeName: shop.name, pickupAddress: shop.address, link: platform.trackingLinkFor(order) });
 
+  // Pedido 100, 200...: o cliente escolhe o brinde (obrigatório). Balcão a loja resolve na hora.
+  if (event.type === 'order_new' && order.gift && !order.gift.choice && order.source !== 'manual' && canMessage) {
+    chatOf(order).then((chatId) => {
+      if (!chatId) return;
+      store.setPendingGift(chatId, { orderId: order.id, number: order.number, options: order.gift.options });
+      sendToChat(chatId, [giftQuestion(order)], { respectsPause: false });
+    }).catch((error) => console.error('[sabores] pergunta do brinde falhou:', error?.message || error));
+  }
+
   if (event.type === 'order_new' && order.status === 'awaiting_pix') {
     alertSound('pedido');
     // Pix pelo site: sem comprovante, o pedido não vai para a cozinha
@@ -494,8 +504,32 @@ async function onPlatformEvent(event) {
         sendToChat(chatId, texts, { respectsPause: false });
       }
     }
+    // Saiu para entrega: o entregador recebe no WhatsApp o endereço, a rota e o que cobrar
+    if (order.status === 'out' && order.courier?.phone && whatsapp?.ready) {
+      chatIdFromPhone(order.courier.phone)
+        .then((chatId) => chatId && sendToChat(chatId, [courierMessage(order)], { respectsPause: false }))
+        .catch((error) => console.error('[sabores] aviso ao entregador falhou:', error?.message || error));
+    }
     push('orders');
   }
+}
+
+/** Mensagem para o entregador: pedido, cliente, endereço, rota e o que cobrar (mesmas regras da comanda). */
+function courierMessage(order) {
+  const menu = platform.menu || {};
+  const pay = paymentInstructions(order);
+  const lines = [
+    `*Entrega do pedido #${order.number}*`,
+    `${order.customer.name}${order.customer.phone ? ` · ${displayPhone(order.customer.phone)}` : ''}`,
+    `${order.address}${order.neighborhood && !order.address.includes(order.neighborhood) ? ` - ${order.neighborhood}` : ''}`,
+    `Rota: ${mapsUrl(order, { city: menu.city, state: menu.state })}`,
+    '',
+    `*${pay.main}* (${pay.title.toLowerCase()})`,
+    ...pay.lines,
+    ...(pay.change ? [`${pay.change} · ${pay.changeNote}`] : []),
+  ];
+  if (order.gift?.choice) lines.push(`Levar o brinde: ${order.gift.choice}`);
+  return lines.join('\n');
 }
 
 // ------------------------------------------------------------------------ API
@@ -731,6 +765,7 @@ function receiptStore(paperWidth) {
   return {
     name: s.name, city: menu.city || '', state: menu.state || '',
     prepMinutes: Number(menu.config?.prepMinutes ?? s.prepMinutes) || 0,
+    eta: menu.config ? etaRanges(menu.config) : null,
     paperWidth: paperOf(paperWidth ?? store.settings.app?.paperWidth).page,
   };
 }
@@ -1019,6 +1054,11 @@ if (!app.requestSingleInstanceLock()) {
       onlineLink: (chatId) => platform.linkFor(chatId),
       trackingLink: (order) => platform.trackingLinkFor(order),
       onReview: (orderId, rating, comment) => platform.submitReview(orderId, rating, comment),
+      onGift: (orderId, choice) => platform.chooseGift(orderId, choice),
+      giftOpen: (orderId) => {
+        const order = platform.orders.find((o) => o.id === orderId);
+        return Boolean(order?.gift && !order.gift.choice && !['DONE', 'CANCELED'].includes(order.status));
+      },
     });
 
     registerApi();

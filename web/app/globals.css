@@ -272,6 +272,11 @@ a { color: var(--accent); }
 
 /* Pix */
 .pix { display: grid; gap: var(--s3); border-color: var(--yellow); }
+/* Brinde do pedido 100, 200...: escolha obrigatória na página do pedido */
+.gift { display: grid; gap: var(--s3); border-color: var(--yellow); }
+.gift form { display: grid; gap: var(--s3); }
+.gift__options { margin: 0; padding: 0; border: 0; }
+.gift--chosen { border-color: var(--line); }
 .pix__amount { font-family: var(--font-display); font-size: 32px; font-weight: 800; color: var(--accent); }
 .pix__steps { margin: 0; padding-left: 20px; display: grid; gap: var(--s2); }
 .pix textarea { font: 13px/1.4 ui-monospace, Consolas, monospace; word-break: break-all; }

@@ -104,14 +104,31 @@ function paymentInstructions(order) {
  * Previsão (mesma regra da página do pedido, web/lib/orders.js → etaOf): de quando a loja
  * aceitou (ou do pedido) + preparo + atraso avisado; entrega soma o caminho.
  */
-function forecastOf(order, prepMinutes) {
-  const prep = Number(prepMinutes) || 0;
+function forecastOf(order, prepMinutes, eta = null) {
+  // `eta`: tempos separados da loja ({ delivery: {min,max}, pickup: {min,max} }); sem eles, só o preparo
+  const pickup = order.mode === 'pickup';
+  const range = eta?.[pickup ? 'pickup' : 'delivery'];
+  const prep = range ? Number(range.min) || 0 : Number(prepMinutes) || 0;
   const start = order.acceptedAt || order.createdAt;
   if (prep <= 0 || !start) return null;
-  const ready = new Date(new Date(start).getTime() + (prep + (Number(order.delayMinutes) || 0)) * MIN);
-  if (order.mode === 'pickup') return { ready, label: `Retirada prevista: ${clock(ready)}` };
-  const arrives = new Date(ready.getTime() + DELIVERY_TRAVEL_MINUTES * MIN);
+  const delay = (Number(order.delayMinutes) || 0) * MIN;
+  const ready = new Date(new Date(start).getTime() + prep * MIN + delay);
+  if (pickup) return { ready, label: `Retirada prevista: ${clock(ready)}` };
+  const arrives = range
+    ? new Date(new Date(start).getTime() + Math.max(prep, Number(range.max) || prep) * MIN + delay)
+    : new Date(ready.getTime() + DELIVERY_TRAVEL_MINUTES * MIN);
   return { ready, label: `Sair até ${clock(ready)} · chega até ${clock(arrives)}` };
+}
+
+/** Tempos da configuração do delivery (mesma regra de web/lib/orders.js → etaRanges). */
+function etaRanges(config) {
+  const prep = Number(config?.prepMinutes) || 0;
+  const pickup = Number(config?.pickupMinutes) || prep;
+  const max = (value, min) => Math.max(min, Number(value) || min + DELIVERY_TRAVEL_MINUTES);
+  return {
+    delivery: { min: prep, max: max(config?.deliveryMaxMinutes, prep) },
+    pickup: { min: pickup, max: max(config?.pickupMaxMinutes, pickup) },
+  };
 }
 
 /** Linhas do resumo: só o que existe (desconto, taxa e acréscimo zerados não aparecem). */
@@ -146,7 +163,9 @@ function receiptData(order, store = {}) {
     date: dayMonth(created),
     time: clock(created),
     delivery,
-    forecast: forecastOf(order, store.prepMinutes),
+    forecast: forecastOf(order, store.prepMinutes, store.eta),
+    // Entregador escolhido no "saiu para entrega" (reimpressão depois da saída mostra quem levou)
+    courier: delivery ? text(order.courier?.name) : '',
     items,
     count: items.reduce((sum, i) => sum + i.qty, 0),
     notes: text(order.notes),
@@ -159,6 +178,6 @@ function receiptData(order, store = {}) {
 }
 
 module.exports = {
-  BUSINESS_TIME_ZONE, receiptData, paymentInstructions, isPixConfirmed, forecastOf, summaryOf,
+  BUSINESS_TIME_ZONE, receiptData, paymentInstructions, isPixConfirmed, forecastOf, etaRanges, summaryOf,
   splitAddress, mapsUrl, displayPhone, money,
 };

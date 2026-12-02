@@ -7,6 +7,7 @@ const { parseFreeOrder } = require('./free-order');
 const { parseReview, reviewThanks } = require('./avisos');
 const { answerFaq } = require('./respostas');
 const { findNeighborhood, neighborhoodsText } = require('./bairros');
+const { parseGiftChoice } = require('./brinde');
 const { fixStreetName } = require('./ruas');
 
 const SESSION_TTL_MS = 2 * 60 * 60e3; // conversa parada por 2 h recomeça do zero
@@ -184,7 +185,7 @@ class BotEngine {
    */
   constructor({
     store, ai = null, now = () => new Date(), onlineLink = () => null, livia = null,
-    trackingLink = () => null, onReview = null, buffetLink = () => '', natalLink = () => '',
+    trackingLink = () => null, onReview = null, onGift = null, giftOpen = () => true, buffetLink = () => '', natalLink = () => '',
   }) {
     this.store = store;
     this.livia = livia;
@@ -192,6 +193,10 @@ class BotEngine {
     this.trackingLink = trackingLink;
     /** Grava a nota do cliente na API: (orderId, rating, comment) => Promise */
     this.onReview = onReview;
+    /** Grava o brinde escolhido no pedido 100, 200...: (orderId, choice) => Promise */
+    this.onGift = onGift;
+    /** O pedido ainda espera a escolha (o cliente pode ter escolhido no site): (orderId) => boolean */
+    this.giftOpen = giftOpen;
     /** Página de orçamento do site do buffet (WhatsApp só com o robô: a Canela fica no site) */
     this.buffetLink = buffetLink;
     /** Seção de Natal do site do buffet; vazio = temporada fechada */
@@ -266,6 +271,25 @@ class BotEngine {
     // Robô desligado ou em "só avisos" não responde ninguém.
     if (settings.bot.status !== 'active') return out;
     if (this.store.isPaused(msg.chatId, this.now().getTime())) return out;
+
+    // Resposta à escolha do brinde ("1", "os churros"): grava no pedido e confirma
+    const pendingGift = this.store.pendingGift?.(msg.chatId, this.now().getTime());
+    if (pendingGift && !this.giftOpen(pendingGift.orderId)) this.store.clearPendingGift(msg.chatId);
+    else if (pendingGift && msg.type === 'chat') {
+      const choice = parseGiftChoice(msg.text, pendingGift.options);
+      if (choice) {
+        try {
+          if (this.onGift) await this.onGift(pendingGift.orderId, choice);
+          this.store.clearPendingGift(msg.chatId);
+          out.replies.push(`Anotado! O brinde do pedido #${pendingGift.number} vai ser: *${choice}*. 🎁`);
+        } catch (error) {
+          out.effects.push({ type: 'gift_error', message: error?.message || String(error) });
+          this.store.clearPendingGift(msg.chatId);
+          out.replies.push('Não consegui anotar o brinde agora. Já avisei a loja, que confirma com você por aqui.');
+        }
+        return out;
+      }
+    }
 
     // Resposta ao pedido de avaliação ("5", "nota 4", "⭐⭐⭐⭐⭐"): o robô grava e agradece
     const pendingReview = this.store.pendingReview?.(msg.chatId, this.now().getTime());
@@ -600,10 +624,13 @@ Se preferir pedir por esta conversa, digite *lista*.`;
   addItems(session, picks) {
     const items = this.store.numberedItems();
     const unknown = [];
+    const soldOut = [];
     for (const pick of picks) {
       const item = items.find((i) => i.number === Number(pick.number));
       const qty = Math.floor(Number(pick.quantity) || 1);
       if (!item || qty < 1 || qty > MAX_QTY) { unknown.push(pick.number); continue; }
+      // Esgotado no painel: não entra no carrinho
+      if (item.available === false) { soldOut.push(item.name); continue; }
       const notes = String(pick.notes || '').trim();
       const line = session.cart.find((l) => l.itemId === item.id && l.notes === notes);
       if (line) line.qty += qty;
@@ -612,9 +639,10 @@ Se preferir pedir por esta conversa, digite *lista*.`;
     if (session.state === 'idle' && session.cart.length) session.state = 'ordering';
     const lines = [];
     if (unknown.length) lines.push(`Não encontrei o item ${unknown.join(', ')} no cardápio.`);
+    if (soldOut.length) lines.push(`${soldOut.join(', ')} ${soldOut.length === 1 ? 'esgotou' : 'esgotaram'} por hoje. 😕`);
     lines.push(cartText(session.cart));
     if (session.cart.length) lines.push('Envie mais itens ou digite *fechar* para finalizar.');
-    return { ok: unknown.length === 0, message: lines.join('\n') };
+    return { ok: unknown.length === 0 && soldOut.length === 0, message: lines.join('\n') };
   }
 
   /** Muda a quantidade de um item que já está no carrinho (0 tira). Usado pela IA nas correções. */
@@ -622,6 +650,7 @@ Se preferir pedir por esta conversa, digite *lista*.`;
     const item = this.store.numberedItems().find((i) => i.number === Number(number));
     const qty = Math.floor(Number(quantity));
     if (!item || !Number.isFinite(qty) || qty < 0 || qty > MAX_QTY) return { ok: false, message: 'Item ou quantidade inválidos.' };
+    if (item.available === false && qty > 0) return { ok: false, message: `${item.name} esgotou por hoje. 😕\n${cartText(session.cart)}` };
     const lines = session.cart.filter((l) => l.itemId === item.id);
     if (lines.length === 0) {
       if (qty === 0) return { ok: true, message: cartText(session.cart) };
@@ -689,12 +718,26 @@ Se preferir pedir por esta conversa, digite *lista*.`;
     return this.store.settings.store.neighborhoods || [];
   }
 
+  /** Lista de bairros só com exceções: os outros bairros também recebem, com a taxa única. */
+  servesOthers() {
+    return this.store.settings.store.servesOtherNeighborhoods === true;
+  }
+
+  /** "Qual é o bairro?" com as taxas: a lista inteira, ou a taxa única + as exceções. */
+  neighborhoodsHint() {
+    const list = this.neighborhoods();
+    if (!this.servesOthers()) return `Entregamos em: ${neighborhoodsText(list, money)}.`;
+    const single = Number(this.store.settings.store.deliveryFee) || 0;
+    return `A taxa é ${single ? money(single) : 'grátis'}${list.length ? `, exceto: ${neighborhoodsText(list, money)}` : ''}.`;
+  }
+
   /** Taxa do pedido: a do bairro (com lista) ou a única. Retirada = 0. */
   feeOf(session) {
     if (session.mode === 'pickup') return 0;
     const list = this.neighborhoods();
-    if (list.length) return list.find((n) => n.name === session.neighborhood)?.fee ?? 0;
-    return Number(this.store.settings.store.deliveryFee) || 0;
+    const single = Number(this.store.settings.store.deliveryFee) || 0;
+    if (list.length) return list.find((n) => n.name === session.neighborhood)?.fee ?? (this.servesOthers() ? single : 0);
+    return single;
   }
 
   /** Guarda o endereço e já tenta achar o bairro nele. */
@@ -712,7 +755,7 @@ Se preferir pedir por esta conversa, digite *lista*.`;
   askNeighborhood(session, out, { freeFlow = false } = {}) {
     session.state = 'neighborhood';
     session.freeFlow = freeFlow;
-    out.replies.push(`Qual é o bairro? Entregamos em: ${neighborhoodsText(this.neighborhoods(), money)}.`);
+    out.replies.push(`Qual é o bairro? ${this.neighborhoodsHint()}`);
   }
 
   stateNeighborhood(session, rawText, text, out) {
@@ -723,7 +766,8 @@ Se preferir pedir por esta conversa, digite *lista*.`;
       session.address = '';
       return this.afterNeighborhood(session, out);
     }
-    const found = findNeighborhood(rawText, this.neighborhoods());
+    const found = findNeighborhood(rawText, this.neighborhoods())
+      || (this.servesOthers() && rawText.trim().length >= 3 ? { name: rawText.trim().replace(/^(bairro|no|na|em)\s+/i, '').slice(0, 80) } : null);
     if (!found) {
       out.replies.push(
         `Ainda não entregamos nesse bairro. Entregamos em: ${neighborhoodsText(this.neighborhoods(), money)}.`
@@ -972,7 +1016,10 @@ Se preferir pedir por esta conversa, digite *lista*.`;
     }
     this.resetOrder(session);
     out.effects.push({ type: 'order_created', order });
-    const eta = store.prepMinutes ? ` Previsão: cerca de ${store.prepMinutes} minutos.` : '';
+    const range = store.eta?.[order.mode === 'pickup' ? 'pickup' : 'delivery'];
+    const eta = range?.min
+      ? ` Previsão: ${range.max > range.min ? `de ${range.min} a ${range.max}` : `cerca de ${range.min}`} minutos${order.mode === 'pickup' ? ' para ficar pronto' : ''}.`
+      : store.prepMinutes ? ` Previsão: cerca de ${store.prepMinutes} minutos.` : '';
     const message = `Pedido #${order.number} recebido! Assim que a loja confirmar, aviso por aqui.${eta}`;
     out.replies.push(message);
     return { ok: true, message, order };

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { etaOf, rememberOrder, timelineOf, continueText } from './orders.js';
+import { etaFact, etaOf, etaRanges, rememberOrder, timelineOf, continueText } from './orders.js';
 
 const at = (iso) => new Date(iso);
 const hhmm = (d) => d.toISOString().slice(11, 16);
@@ -82,4 +82,24 @@ test('acompanhamento: espera cresce depois de falhas e respeita o limite da loja
   assert.equal(nextPollDelay(3), 60000);
   assert.equal(nextPollDelay(10), 60000);
   assert.equal(nextPollDelay(0, 429), 60000);
+});
+
+test('tempos separados: entrega 60–70 e retirada 45–60 (visita de 01/12)', () => {
+  const ranges = etaRanges({ prepMinutes: 60, deliveryMaxMinutes: 70, pickupMinutes: 45, pickupMaxMinutes: 60 });
+  const entrega = etaOf({ mode: 'DELIVERY', acceptedAt: '2026-12-02T20:00:00Z' }, ranges);
+  assert.equal(entrega.kind, 'window');
+  assert.equal(hhmm(entrega.from), '21:00');
+  assert.equal(hhmm(entrega.to), '21:10');
+  const retirada = etaOf({ mode: 'PICKUP', acceptedAt: '2026-12-02T20:00:00Z', delayMinutes: 15 }, ranges);
+  assert.equal(retirada.kind, 'ready');
+  assert.equal(hhmm(retirada.from), '21:00');
+  assert.equal(etaFact({ delivery: true, eta: ranges }), '60–70 min');
+  assert.equal(etaFact({ delivery: false, pickup: true, eta: ranges }), '45–60 min');
+});
+
+test('config antiga (só preparo): mesma previsão de antes', () => {
+  const ranges = etaRanges({ prepMinutes: 40 });
+  assert.deepEqual(ranges, { delivery: { min: 40, max: 55 }, pickup: { min: 40, max: 55 } });
+  const order = { mode: 'DELIVERY', acceptedAt: '2026-12-02T20:00:00Z' };
+  assert.equal(hhmm(etaOf(order, ranges).to), hhmm(etaOf(order, 40).to));
 });

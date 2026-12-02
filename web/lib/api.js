@@ -88,6 +88,10 @@ export const trackOrder = (id, phoneSuffix) =>
 const postJson = (path, body) =>
   call(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 
+/** Pedido 100, 200...: o cliente escolhe o brinde (uma vez; depois só a loja troca). */
+export const chooseGift = (id, phoneSuffix, choice) =>
+  postJson(`/public/delivery/orders/${encodeURIComponent(id)}/gift?phone=${encodeURIComponent(phoneSuffix)}`, { choice });
+
 /** Entrar com o celular, passo 1: o código chega no WhatsApp (só para quem já pediu). */
 export const requestLoginCode = (phone) => postJson('/public/delivery/login/code', { phone });
 

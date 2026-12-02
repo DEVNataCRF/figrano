@@ -85,6 +85,7 @@ function defaultData() {
     pauses: {},
     links: {}, // código do link da página -> conversa do WhatsApp
     reviews: {}, // conversa -> pedido esperando a nota do cliente
+    gifts: {}, // conversa -> pedido 100, 200... esperando a escolha do brinde
     orderStatus: {}, // pedido -> último status já avisado ao cliente (sobrevive a reiniciar o app)
     sessions: {}, // conversa em andamento (carrinho, etapa, endereço): sobrevive a reiniciar o app
     recentAddresses: [], // endereços de pedidos confirmados (dica para entender áudio)
@@ -411,6 +412,29 @@ class Store {
       return null;
     }
     return pending;
+  }
+
+  /** O robô perguntou qual brinde o cliente quer (vale por 24 h; o painel também pode marcar). */
+  setPendingGift(chatId, { orderId, number, options }) {
+    if (!this.data.gifts) this.data.gifts = {};
+    this.data.gifts[chatId] = { orderId, number, options, at: Date.now() };
+    this.changed('gifts');
+  }
+
+  pendingGift(chatId, now = Date.now()) {
+    const pending = this.data.gifts?.[chatId];
+    if (!pending) return null;
+    if (now - pending.at > 24 * 60 * 60e3) {
+      this.clearPendingGift(chatId);
+      return null;
+    }
+    return pending;
+  }
+
+  clearPendingGift(chatId) {
+    if (!this.data.gifts?.[chatId]) return;
+    delete this.data.gifts[chatId];
+    this.changed('gifts');
   }
 
   clearPendingReview(chatId) {

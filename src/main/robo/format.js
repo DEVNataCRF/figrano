@@ -71,7 +71,7 @@ function menuText(items) {
       if (lines.length) lines.push('');
       lines.push(`*${category}*`);
     }
-    lines.push(`${item.number}. ${item.name} - ${money(item.price)}`);
+    lines.push(`${item.number}. ${item.name} - ${item.available === false ? '*esgotado*' : money(item.price)}`);
     if (item.description) lines.push(`   _${item.description}_`);
   }
   return lines.join('\n');

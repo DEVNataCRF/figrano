@@ -150,6 +150,16 @@ Os contatos novos salvos no navegador usam `addressVersion: 2`, com `address`, `
 
 As transições usam a biblioteca `motion`, incluída no lockfile do site, e respeitam movimento reduzido. Logos de Visa, Elo e Mastercard são servidos localmente em `web/public/pagamentos`; `LICENSE.txt` e `CREDITOS.txt` acompanham os SVG originais de Aaron Fagan.
 
+## Esgotado, taxa por exceção, tempos, brinde e entregadores (visita de 01/12/2026)
+
+Tudo se configura no painel, em Ajustes → Delivery, e vem da API em `config` do cardápio público:
+
+- **Esgotado:** botão "Esgotar"/"Voltou" em Cardápio do delivery (`PATCH /delivery/products/:id/sold-out`). O site mostra o item como esgotado e não deixa pôr na sacola; a API recusa (`DELIVERY_ITEM_SOLD_OUT`), menos no lançamento de balcão; o robô mostra "*esgotado*" no cardápio e não põe no carrinho.
+- **Taxa única com exceções:** com bairros cadastrados e "Entregar também nos outros bairros" ligado (`servesOtherNeighborhoods`), os bairros da lista são as exceções (ex.: Horto R$ 4) e qualquer outro bairro paga `deliveryFee` (R$ 2). O site lista os bairros da cidade com a taxa única + as exceções; o robô aceita qualquer bairro.
+- **Tempos separados:** entrega `prepMinutes`–`deliveryMaxMinutes` e retirada `pickupMinutes`–`pickupMaxMinutes` (ex.: 60–70 e 45–60). Valem no site, na página do pedido, na comanda e nas respostas do robô. Config antiga (só preparo) continua com a regra de antes.
+- **Brinde do pedido 100, 200...** (só delivery, `gift`): o pedido que atinge a marca ganha o brinde, com escolha obrigatória entre as opções. Pedido da marca cancelado passa o brinde para o próximo. O cliente escolhe na página do pedido ou respondendo "1"/"2" no WhatsApp (o robô pergunta quando o pedido chega); o painel também marca e não deixa sair para entrega sem a escolha. O brinde entra como item de R$ 0,00 na comanda.
+- **Entregadores:** cadastro em Ajustes → Delivery → Entregadores. No "Saiu para entrega" o painel pergunta quem leva (com um só entregador, vai direto); a comanda mostra o entregador e o Figrano manda no WhatsApp dele o pedido, o endereço, a rota e o que cobrar. "Acerto dos entregadores" (fim da página de pedidos) soma entregas, taxas e dinheiro recebido por dia.
+
 ## Avisos
 
 - A integração usa a biblioteca aberta `@wppconnect/wa-js` para automatizar o WhatsApp Web. Isso não é permitido pelos termos do WhatsApp e o número pode ser banido. A alternativa oficial é a API do WhatsApp Business.

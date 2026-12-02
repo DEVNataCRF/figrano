@@ -10,7 +10,7 @@ import MyOrdersPanel from './MyOrders.js';
 import { checkoutProblem, formatDeliveryAddress, restoreDeliveryContact } from '../lib/delivery-address.js';
 import { contactOf, neighborhoodsOf, streetsOf } from '../lib/store.js';
 import { nextOpening } from '../lib/hours.js';
-import { rememberOrder } from '../lib/orders.js';
+import { etaFact, etaRanges, rememberOrder } from '../lib/orders.js';
 import { chosenIn, cleanPicks, groupRule, lineUnitPrice, missingRequired, optionLines, sameOptions } from '../lib/options.js';
 
 
@@ -33,10 +33,15 @@ function fromApi(data) {
       owner: (data.ownerName || '').trim(),
       city: data.city || '',
       deliveryFee: Number(c.deliveryFee) || 0,
-      // Taxa por bairro: com a lista preenchida, só entrega nesses bairros
-      neighborhoods: Array.isArray(c.neighborhoods) ? c.neighborhoods.map((n) => ({ name: n.name, fee: Number(n.fee) || 0 })) : [],
+      // Taxa por bairro: com a lista preenchida, só entrega nesses bairros (ou, com "outros
+      // bairros" ligado, nos bairros da cidade com a taxa única + as exceções da lista)
+      neighborhoods: neighborhoodChoices(c, data.city),
       minOrder: Number(c.minOrder) || 0,
       prepMinutes: Number(c.prepMinutes) || 0,
+      // Previsões separadas: entrega (prepMinutes a deliveryMaxMinutes) e retirada
+      eta: etaRanges(c),
+      // Lista de bairros = só exceções: os outros bairros pagam a taxa única
+      servesOtherNeighborhoods: c.servesOtherNeighborhoods === true,
       payments: c.payments,
       cardBrands: c.cardBrands ?? { credit: ['VISA', 'ELO', 'MASTERCARD'], debit: ['VISA', 'ELO', 'MASTERCARD'] },
       delivery: c.acceptsDelivery,
@@ -57,7 +62,8 @@ function fromApi(data) {
     ].map((category) => ({
       id: category.id,
       name: category.name,
-      items: category.items.map((item) => ({ ...item, description: item.description || '', photo: item.photoUrl || '', optionGroups: item.optionGroups || [], available: true })),
+      // Esgotado no painel: continua no cardápio com o aviso, sem entrar na sacola
+      items: category.items.map((item) => ({ ...item, description: item.description || '', photo: item.photoUrl || '', optionGroups: item.optionGroups || [], available: !item.soldOut })),
     })),
     canOrder: data.acceptingOrders,
     open: data.open,
@@ -65,6 +71,20 @@ function fromApi(data) {
   };
 }
 const normalize = (text) => String(text || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+
+/**
+ * Bairros que o cliente pode escolher. Lista da loja = bairros atendidos. Com "outros bairros"
+ * ligado, a lista é só de exceções (ex.: Horto R$ 4): os bairros da cidade entram com a taxa única.
+ */
+function neighborhoodChoices(config, city) {
+  const listed = Array.isArray(config.neighborhoods) ? config.neighborhoods.map((n) => ({ name: n.name, fee: Number(n.fee) || 0 })) : [];
+  if (!listed.length || config.servesOtherNeighborhoods !== true) return listed;
+  const taken = new Set(listed.map((n) => normalize(n.name)));
+  const others = neighborhoodsOf(city)
+    .filter((name) => !taken.has(normalize(name)))
+    .map((name) => ({ name, fee: Number(config.deliveryFee) || 0 }));
+  return [...listed, ...others].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+}
 
 function readStorage(key, fallback) {
   try {
@@ -380,7 +400,7 @@ export default function OrderApp({ menu: data, refCode, onReload = () => {} }) {
   };
 
   const facts = [
-    store.prepMinutes > 0 && `${store.prepMinutes}–${store.prepMinutes + 15} min`,
+    etaFact(store),
     store.delivery && feeLabel(store),
     store.minOrder > 0 && `Mínimo ${money(store.minOrder)}`,
   ].filter(Boolean);

@@ -100,9 +100,12 @@ function answerFaq(rawText, { store, items, link, hasActiveOrder = false }) {
 
   const bairros = store.neighborhoods || [];
   const bairro = bairros.length ? findNeighborhood(text, bairros) : null;
+  const single = Number(store.deliveryFee) || 0;
   const porBairro = () => (bairro
     ? `Para o ${bairro.name}, a taxa de entrega é ${money(bairro.fee)}.`
-    : `A taxa depende do bairro: ${neighborhoodsText(bairros, money)}.`);
+    : store.servesOtherNeighborhoods
+      ? `A taxa de entrega é ${single ? money(single) : 'grátis'}, exceto: ${neighborhoodsText(bairros, money)}.`
+      : `A taxa depende do bairro: ${neighborhoodsText(bairros, money)}.`);
 
   // Taxa de entrega
   if (has(text, FEE)) {
@@ -117,7 +120,7 @@ function answerFaq(rawText, { store, items, link, hasActiveOrder = false }) {
   if (DELIVERY_Q.test(text) && DELIVERY_ASK.test(text) && !has(text, TIME)) {
     if (store.delivery === false) return `No momento não fazemos entrega, só retirada${store.address ? ` em ${store.address}` : ''}.`;
     if (bairros.length) {
-      return bairro
+      return bairro || store.servesOtherNeighborhoods
         ? `Entregamos sim! ${porBairro()}${pedirAqui}`
         : `Entregamos nestes bairros: ${neighborhoodsText(bairros, money)}.${pedirAqui}`;
     }
@@ -128,6 +131,13 @@ function answerFaq(rawText, { store, items, link, hasActiveOrder = false }) {
   // Tempo de entrega (sem pedido em andamento; com pedido, quem responde é o acompanhamento)
   if (has(text, TIME) && !hasActiveOrder) {
     const min = Number(store.prepMinutes) || 0;
+    const d = store.eta?.delivery;
+    const p = store.eta?.pickup;
+    const span = (r) => (r.max > r.min ? `${r.min} a ${r.max}` : `${r.min}`);
+    if (d?.min > 0) {
+      const parts = [store.delivery !== false && `a entrega leva de ${span(d)} minutos`, store.pickup && p?.min > 0 && `a retirada fica pronta em ${span(p)} minutos`].filter(Boolean);
+      if (parts.length) return `Depois que a loja confirma o pedido, ${parts.join(' e ')}.${pedirAqui}`;
+    }
     return min > 0
       ? `Fica pronto em cerca de ${min} minutos depois que a loja confirma o pedido. A entrega depende do bairro.${pedirAqui}`
       : null;
