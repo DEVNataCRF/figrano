@@ -10,8 +10,8 @@
     "probe": "electron . --probe",
     "test": "node --test",
     "icon": "node scripts/make-icon.js",
-    "dist": "npm run icon && npm run panel && electron-builder --win --publish never",
-    "release": "npm test && npm run icon && npm run panel && electron-builder --win --publish always",
+    "dist": "npm test && npm run icon && node scripts/build-panel.js --producao && electron-builder --win --publish never",
+    "release": "npm test && npm run icon && node scripts/build-panel.js --producao && electron-builder --win --publish always",
     "panel": "node scripts/build-panel.js"
   },
   "dependencies": {

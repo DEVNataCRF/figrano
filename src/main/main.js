@@ -1013,6 +1013,12 @@ if (!app.requestSingleInstanceLock()) {
     Menu.setApplicationMenu(null);
 
     store = new Store(path.join(app.getPath('userData'), 'figrano-dados.json'));
+    // App instalado (PC da loja): nasce apontando para a API de produção
+    if (require('./producao').applyProductionDefaults(store, { packaged: app.isPackaged && !SMOKE })) {
+      // 1ª vez no PC da loja: o robô liga junto com o Windows (o pedido não pode esperar alguém abrir)
+      store.updateSettings('app', { autoStart: true });
+      app.setLoginItemSettings({ openAtLogin: true });
+    }
     images = new ImageStore(path.join(app.getPath('userData'), 'fotos'), nativeImage);
     // Segredos decifrados antes de ligar a plataforma e o painel (criptografia assíncrona do Electron)
     await warmSecrets();

@@ -21,7 +21,8 @@ function robotApiUrl() {
     return '';
   }
 }
-const apiUrl = process.env.PANEL_API_URL || robotApiUrl();
+// --producao: instalador do PC da loja (sempre a API de produção, não importa este PC)
+const apiUrl = process.argv.includes('--producao') ? require('../src/main/producao').PRODUCTION.apiUrl : process.env.PANEL_API_URL || robotApiUrl();
 if (apiUrl) env.VITE_API_BASE_URL = apiUrl;
 console.log(`Painel compilado para o servidor: ${apiUrl || '(padrão: este PC)'}`);
 execSync('corepack pnpm build', { cwd: desktop, stdio: 'inherit', env });
