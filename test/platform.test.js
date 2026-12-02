@@ -300,3 +300,27 @@ test('aceitar pedido: manda "Em preparo" para a API e devolve o pedido atualizad
   assert.deepEqual(call.body, { status: 'PREPARING' });
   assert.equal(order.status, 'PREPARING');
 });
+
+test('sinal de vida leva o diagnóstico do PC e devolve os erros se o envio falhar', async () => {
+  const { Diagnostico } = require('../src/main/diagnostico');
+  const store = new Store(null);
+  store.updateSettings('platform', { apiUrl: 'http://api.test/api/v1' });
+  const diag = new Diagnostico({ dir: null, versao: '0.1.0' });
+  diag.definir('whatsapp', 'ready');
+  diag.erro('impressão', 'impressora desligada');
+  const api = fakeApi();
+  let down = true;
+  const fetch = async (url, init) => {
+    if (down && url.endsWith('/delivery/heartbeat')) throw new Error('sem rede');
+    return api.fetch(url, init);
+  };
+  const platform = new Platform({ store, getToken: () => 'tok', saveToken: () => {}, fetch, diagnostico: diag });
+  await platform.heartbeat();
+  down = false;
+  await platform.heartbeat();
+  const sent = api.calls.filter((c) => c.path === '/delivery/heartbeat');
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].body.diagnostico.status.whatsapp, 'ready');
+  assert.equal(sent[0].body.diagnostico.erros[0].mensagem, 'impressora desligada');
+  assert.ok(sent[0].body.diagnostico.tempos.api === undefined || sent[0].body.diagnostico.tempos.api.n >= 0);
+});

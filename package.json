@@ -11,7 +11,7 @@
     "test": "node --test",
     "icon": "node scripts/make-icon.js",
     "dist": "npm test && npm run icon && node scripts/build-panel.js --producao && electron-builder --win --publish never",
-    "release": "npm test && npm run icon && node scripts/build-panel.js --producao && electron-builder --win --publish always",
+    "release": "npm run dist && node scripts/publicar-atualizacao.js",
     "panel": "node scripts/build-panel.js"
   },
   "dependencies": {
@@ -56,9 +56,8 @@
     },
     "publish": [
       {
-        "provider": "github",
-        "owner": "DEVNataCRF",
-        "repo": "figrano-releases"
+        "provider": "generic",
+        "url": "https://media.saboresdasil.com.br/atualizacoes/figrano"
       }
     ],
     "extraResources": [

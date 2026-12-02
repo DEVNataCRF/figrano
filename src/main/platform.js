@@ -78,7 +78,8 @@ class Platform {
    * @param {(event: {type: string, order?: object, previous?: string}) => void} [deps.onEvent]
    * @param {typeof fetch} [deps.fetch]
    */
-  constructor({ store, getToken, saveToken, getRefreshToken, saveRefreshToken, onEvent = () => {}, fetch: fetchImpl = globalThis.fetch }) {
+  constructor({ store, getToken, saveToken, getRefreshToken, saveRefreshToken, onEvent = () => {}, fetch: fetchImpl = globalThis.fetch, diagnostico = null }) {
+    this.diagnostico = diagnostico; // relatório do PC que vai junto do sinal de vida (diagnostico.js)
     this.store = store;
     this.getToken = getToken;
     this.saveToken = saveToken;
@@ -144,6 +145,7 @@ class Platform {
   async request(method, pathname, body, { auth = true, timeoutMs = 15000, retried = false } = {}) {
     const token = auth ? this.getToken() : '';
     let response;
+    const inicio = Date.now();
     try {
       response = await this.fetch(`${this.apiUrl}${pathname}`, {
         method,
@@ -155,8 +157,11 @@ class Platform {
         signal: AbortSignal.timeout(timeoutMs),
       });
     } catch {
+      this.diagnostico?.contar('api_sem_conexao');
       throw new PlatformError('Sem conexão com o sistema Sabores da Sil.');
     }
+    this.diagnostico?.tempo('api', Date.now() - inicio);
+    if (response.status >= 500) this.diagnostico?.contar('api_erro_5xx');
     const data = await response.json().catch(() => ({}));
     if (!response.ok || data.success === false) {
       if (response.status === 401 && auth && data.error?.code === 'TOKEN_EXPIRED' && !retried) {
@@ -266,7 +271,13 @@ class Platform {
   async heartbeat() {
     if (!this.getToken()) return;
     try {
-      await this.request('POST', '/delivery/heartbeat');
+      const envio = this.diagnostico?.relatorio();
+      try {
+        await this.request('POST', '/delivery/heartbeat', envio ? { diagnostico: envio.relatorio } : undefined);
+      } catch (error) {
+        envio?.devolver();
+        throw error;
+      }
       this.ok();
     } catch (error) {
       this.fail(error);

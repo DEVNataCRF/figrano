@@ -26,6 +26,7 @@ const { startUpdater } = require('./updater');
 const { Platform } = require('./platform');
 const { ImageStore } = require('./images');
 const { transcribeAudio, fixAudioText, buildAudioHint } = require('./transcricao');
+const { Diagnostico } = require('./diagnostico');
 
 const PROBE = process.argv.includes('--probe');
 // Os dois modos de teste usam uma pasta de dados temporária e não tocam nos dados reais.
@@ -43,6 +44,13 @@ const MENU_RESEND_MS = 30e3; // "Enviar cardápio" de novo para a mesma conversa
 const menuSentAt = new Map();
 
 if (SMOKE) app.setPath('userData', fs.mkdtempSync(path.join(os.tmpdir(), 'figrano-smoke-')));
+
+// Diagnóstico: log do dia em <userData>/logs e relatório para a API (erros, tempos, estado)
+const diag = new Diagnostico({ dir: SMOKE ? null : path.join(app.getPath('userData'), 'logs'), versao: app.getVersion() });
+diag.capturarConsole();
+process.on('uncaughtException', (error) => console.error('[falha geral]', error));
+process.on('unhandledRejection', (error) => console.error('[falha geral] promessa sem tratamento:', error));
+console.log(`[figrano] iniciado, versão ${app.getVersion()}`);
 
 let win = null;
 let tray = null;
@@ -238,6 +246,7 @@ function sendToChat(chatId, texts, options) {
 // ------------------------------------------------------- mensagens recebidas
 
 function onWhatsappMessage(msg) {
+  diag.contar('mensagens_recebidas');
   const chatId = msg.chatId || '';
   if (!chatId || chatId.endsWith('@g.us') || chatId.endsWith('@broadcast') || chatId.endsWith('@newsletter')) return;
   const bot = store.settings.bot;
@@ -307,7 +316,7 @@ function onWhatsappMessage(msg) {
           items: names,
         });
         if (TEST_LOG && media?.base64) saveTestAudio(msg.id, media.base64);
-        heard = await transcribeAudio({ base64: media?.base64, url: store.settings.platform.transcribeUrl, hint });
+        heard = await diag.medir('transcricao', () => transcribeAudio({ base64: media?.base64, url: store.settings.platform.transcribeUrl, hint }));
         if (heard) heard.text = fixAudioText(heard.text, names);
         if (TEST_LOG) console.log(`[teste] áudio transcrito em ${heard?.seconds ?? '-'}s: ${heard?.text ?? '(nada)'}`);
       } catch (error) {
@@ -318,7 +327,7 @@ function onWhatsappMessage(msg) {
     return;
   }
 
-  receiveQueue.push(() => respond(chatId, msg)).catch((error) => console.error('[robô] falha ao processar mensagem:', error));
+  receiveQueue.push(() => diag.medir('resposta_robo', () => respond(chatId, msg))).catch((error) => console.error('[robô] falha ao processar mensagem:', error));
 }
 
 /** Modo de teste: guarda o áudio recebido para comparar modelos de transcrição com voz real. */
@@ -828,7 +837,14 @@ async function printOrderCopies(order, kinds) {
   const wanted = Array.isArray(kinds) && kinds.length
     ? kinds.map(kindOrThrow)
     : [...(store.settings.app?.printProduction === false ? [] : ['producao']), customerKind(order)];
-  for (const kind of wanted) await printReceipt(kind, order);
+  for (const kind of wanted) {
+    try {
+      await diag.medir('impressao', () => printReceipt(kind, order));
+    } catch (error) {
+      console.error('[impressão]', error?.message || error);
+      throw error;
+    }
+  }
 }
 
 // --------------------------------------------------------------------- janela
@@ -925,6 +941,7 @@ function refreshTrayMenu() {
 function startAutoUpdate() {
   if (!app.isPackaged) return;
   updater = startUpdater({
+    onStatus: (status) => diag.definir('atualizacao', status),
     onReady: (version) => {
       updateReady = version;
       refreshTrayMenu();
@@ -934,6 +951,40 @@ function startAutoUpdate() {
 }
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Estado do PC para o diagnóstico, a cada minuto: transcrição respondendo, impressora escolhida
+ * existe no Windows, robô ligado. Vai no próximo sinal de vida para a API.
+ */
+function startHealthChecks() {
+  let lastPrinter = '';
+  const check = async () => {
+    const url = String(store.settings.platform.transcribeUrl || '').replace(/\/+$/, '');
+    let transcricao = 'desligada';
+    if (url) {
+      try {
+        const res = await fetch(`${url}/saude`, { signal: AbortSignal.timeout(4000) });
+        transcricao = res.ok ? 'ok' : `erro ${res.status}`;
+      } catch {
+        transcricao = 'fora do ar';
+      }
+    }
+    diag.definir('transcricao', transcricao);
+    const printerName = store.settings.app?.printerName || '';
+    let impressora = 'nenhuma escolhida';
+    if (printerName && win && !win.isDestroyed()) {
+      const printers = await win.webContents.getPrintersAsync().catch(() => []);
+      impressora = printers.some((p) => p.name === printerName) ? 'ok' : 'não encontrada no Windows';
+    }
+    diag.definir('impressora', impressora);
+    if (impressora !== lastPrinter) console.log(`[impressão] impressora: ${impressora}`);
+    lastPrinter = impressora;
+    diag.definir('robo', store.settings.bot.status);
+    diag.definir('ia', store.settings.ai.enabled ? store.settings.ai.provider : 'desligada');
+  };
+  check();
+  setInterval(check, 60e3).unref();
+}
 
 /** Teste de fumaça: abre o painel, salva uma captura e confere se a página carregou. */
 async function smokeTest() {
@@ -1039,6 +1090,7 @@ if (!app.requestSingleInstanceLock()) {
         : new Response('', { status: 404 });
     });
     platform = new Platform({
+      diagnostico: diag,
       store,
       getToken: readPlatformToken,
       saveToken: writePlatformToken,
@@ -1083,6 +1135,8 @@ if (!app.requestSingleInstanceLock()) {
     store.onChange(push);
     whatsapp.on('state', (state) => {
       push('whatsapp');
+      diag.definir('whatsapp', state);
+      console.log(`[whatsapp] estado: ${state}`);
       if (TEST_LOG) console.log(`[teste] whatsapp=${state} ${whatsapp.detail || ''}`);
       if (state === 'ready' && SEND_TEST) runSendTest(SEND_TEST);
       if (state === 'ready' && store.settings.bot.autoArchive) {
@@ -1101,6 +1155,7 @@ if (!app.requestSingleInstanceLock()) {
       createTray();
       startAutoUpdate();
       platform.restore();
+      startHealthChecks();
     }
   });
 
