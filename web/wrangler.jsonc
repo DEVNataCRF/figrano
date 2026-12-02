@@ -10,5 +10,6 @@
     "directory": "./out",
     "not_found_handling": "404-page"
   },
-  "workers_dev": true
+  "routes": [{ "pattern": "pedidos.saboresdasil.com.br", "custom_domain": true }],
+  "workers_dev": false
 }

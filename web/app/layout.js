@@ -19,11 +19,11 @@ export const viewport = { width: 'device-width', initialScale: 1, themeColor: '#
 const API_ORIGIN = (() => { try { return new URL(process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:3333/api/v1').origin; } catch { return ''; } })();
 const CSP = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline'",
+  "script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com", // estatísticas da Cloudflare (Web Analytics)
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' data: https://fonts.gstatic.com",
   "img-src 'self' data: blob: https:",
-  `connect-src 'self' ${API_ORIGIN}`,
+  `connect-src 'self' ${API_ORIGIN} https://cloudflareinsights.com`,
   "frame-src 'none'",
   "object-src 'none'",
   "base-uri 'self'",
