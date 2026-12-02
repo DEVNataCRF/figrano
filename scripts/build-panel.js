@@ -11,7 +11,19 @@ const desktop = path.join(root, 'apps', 'desktop');
 const target = path.resolve(__dirname, '..', 'panel');
 
 const env = { ...process.env };
-if (process.env.PANEL_API_URL) env.VITE_API_BASE_URL = process.env.PANEL_API_URL;
+// Sem PANEL_API_URL, o painel usa o mesmo servidor do robô deste PC (scripts/figrano-alvo.mjs):
+// painel e robô nunca ficam em servidores diferentes
+function robotApiUrl() {
+  try {
+    const file = path.join(process.env.APPDATA || '', 'figrano', 'figrano-dados.json');
+    return JSON.parse(fs.readFileSync(file, 'utf8')).settings?.platform?.apiUrl || '';
+  } catch {
+    return '';
+  }
+}
+const apiUrl = process.env.PANEL_API_URL || robotApiUrl();
+if (apiUrl) env.VITE_API_BASE_URL = apiUrl;
+console.log(`Painel compilado para o servidor: ${apiUrl || '(padrão: este PC)'}`);
 execSync('corepack pnpm build', { cwd: desktop, stdio: 'inherit', env });
 
 fs.rmSync(target, { recursive: true, force: true });
