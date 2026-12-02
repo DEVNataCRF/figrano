@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion, useIsPresent, useReducedMotion } from 'motion/react';
-import { STATUS_STEPS, descriptionLines, displayPhone, money, whatsappLink } from '../lib/format.js';
+import { STATUS_STEPS, descriptionLines, displayPhone, formatCnpj, mapsLink, money, whatsappLink } from '../lib/format.js';
 import { PAYMENT_LABELS, fetchNatal, findOrderAttempt, placeOrder, trackOrder } from '../lib/api.js';
 import { classifySendError, clearAttempt, newAttemptKey, readAttempt, writeAttempt } from '../lib/order-attempt.js';
 import StorePhoto from './StorePhoto.js';
@@ -29,6 +29,7 @@ function fromApi(data) {
       logo: process.env.NEXT_PUBLIC_STORE_LOGO_URL || '/marca/logo.png',
       cover: process.env.NEXT_PUBLIC_DELIVERY_COVER_URL || '/fotos/caixas-festa-01-1280.webp',
       address: c.pickupAddress || '',
+      cnpj: formatCnpj(data.cnpj),
       whatsapp: data.whatsappPhone || '',
       owner: (data.ownerName || '').trim(),
       city: data.city || '',
@@ -431,7 +432,7 @@ export default function OrderApp({ menu: data, refCode, onReload = () => {} }) {
         </div>
         {showInfo && (
           <div className="hero__info">
-            {store.address && <p><strong>Endereço:</strong> {store.address}</p>}
+            {store.address && <p><strong>Endereço:</strong> {store.address} · <a href={mapsLink(store.address)} target="_blank" rel="noreferrer">Abrir no Maps</a></p>}
             {store.pickup && <p>Retirada no local disponível.</p>}
             <div className="hours">
               {store.hours.map((h) => <div key={h.name}><span>{h.name}</span><span>{h.text}</span></div>)}
@@ -542,8 +543,9 @@ export default function OrderApp({ menu: data, refCode, onReload = () => {} }) {
         <div className="site-footer__inner">
           <div>
             <p className="site-footer__name">{store.name}</p>
-            {store.address && <p>{store.address}</p>}
+            {store.address && <p>{store.address} · <a href={mapsLink(store.address)} target="_blank" rel="noreferrer">Abrir no Maps</a></p>}
             {store.city && !store.address.toLowerCase().includes(store.city.toLowerCase()) && <p>{store.city}</p>}
+            {store.cnpj && <p>CNPJ {store.cnpj}</p>}
             {whatsapp && <p><a href={whatsapp}>{store.owner ? `Falar com ${contactOf(store.owner).a} no WhatsApp` : 'Falar no WhatsApp'}</a></p>}
             {BUFFET_URL && <p><a href={`${BUFFET_URL}/#orcamento`}>Buffet e salgados para festa</a></p>}
           </div>
@@ -1116,6 +1118,9 @@ function Checkout({ slug, refCode, store, items, cart, onPlaced, onMenuStale = (
             <label><input type="radio" name="mode" checked={mode === 'pickup'} onChange={() => setMode('pickup')} /> Retirada</label>
           </div>
         </fieldset>
+      )}
+      {mode === 'pickup' && store.address && (
+        <p className="pickup-address">Retire em: <strong>{store.address}</strong> · <a href={mapsLink(store.address)} target="_blank" rel="noreferrer">Abrir no Maps</a></p>
       )}
 
       <div className="checkout__cols"><div className="checkout__col">

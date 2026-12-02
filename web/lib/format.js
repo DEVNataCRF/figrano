@@ -38,3 +38,15 @@ export function descriptionLines(text) {
     .map((line) => line.replace(/^\s*[-–—•*]\s*/, '').trim())
     .filter(Boolean);
 }
+
+/** 17764305000172 → 17.764.305/0001-72 (outro formato volta como veio) */
+export function formatCnpj(cnpj) {
+  const d = String(cnpj ?? '').replace(/\D/g, '');
+  return d.length === 14 ? d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5') : String(cnpj ?? '').trim();
+}
+
+/** Link do Google Maps para o endereço da loja (abre o app de mapas no celular). */
+export function mapsLink(address) {
+  const a = String(address ?? '').trim();
+  return a ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${a}, Brasil`)}` : '';
+}

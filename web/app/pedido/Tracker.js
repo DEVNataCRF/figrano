@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { money, whatsappLink } from '../../lib/format.js';
+import { mapsLink, money, whatsappLink } from '../../lib/format.js';
 import { PAYMENT_LABELS, chooseGift, fetchMenu, trackOrder } from '../../lib/api.js';
 import { contactOf } from '../../lib/store.js';
 import { continueText, etaOf, etaRanges, nextPollDelay, timelineOf } from '../../lib/orders.js';
@@ -46,7 +46,7 @@ export default function Tracker({ id, suffix, justPlaced = false }) {
         // Fotos pelo nome do item: o pedido guarda o nome do dia em que foi feito
         const photos = new Map();
         for (const c of m.categories || []) for (const i of c.items || []) if (i.photoUrl) photos.set(i.name, i.photoUrl);
-        setStore({ name: m.companyName, whatsapp: m.whatsappPhone, prepMinutes: m.config.prepMinutes, eta: etaRanges(m.config), owner: m.ownerName || '', photos });
+        setStore({ name: m.companyName, whatsapp: m.whatsappPhone, prepMinutes: m.config.prepMinutes, eta: etaRanges(m.config), owner: m.ownerName || '', address: m.config.pickupAddress || '', photos });
       })
       .catch(() => {});
   }, []);
@@ -218,6 +218,7 @@ export default function Tracker({ id, suffix, justPlaced = false }) {
           <div>
             <strong>{order.mode === 'DELIVERY' ? 'Entrega' : 'Retirada no local'}</strong>
             {order.mode === 'DELIVERY' && saved?.address && <span className="muted">{saved.address}</span>}
+            {order.mode !== 'DELIVERY' && store.address && <span className="muted">{store.address} · <a href={mapsLink(store.address)} target="_blank" rel="noreferrer">Abrir no Maps</a></span>}
           </div>
           <div>
             <strong>{PAYMENT_LABELS[order.paymentMethod] || order.paymentMethod}</strong>

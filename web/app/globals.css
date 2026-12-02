@@ -396,6 +396,8 @@ a { color: var(--accent); }
 /* ------------------------------------------------------ fechamento e sacola */
 .checkout__col { display: grid; gap: var(--s5); align-content: start; }
 .checkout__cols { display: grid; gap: var(--s5); }
+.pickup-address { margin: 0; padding: var(--s3) var(--s4); border-radius: var(--r-control); background: var(--bar); line-height: 1.5; }
+.pickup-address a { font-weight: 700; white-space: nowrap; }
 .contact-summary { display: flex; align-items: start; justify-content: space-between; gap: var(--s3); padding: var(--s3) var(--s4); border-radius: var(--r-control); background: var(--bar); }
 .contact-summary p { margin: 0; font-size: 14px; }
 .contact-summary p + p { margin-top: 2px; color: var(--muted); }
