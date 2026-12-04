@@ -19,7 +19,7 @@ const KINDS = ['producao', 'entrega', 'retirada'];
 const KIND_LABELS = { producao: 'Produção (cozinha)', entrega: 'Entrega (entregador)', retirada: 'Retirada (balcão)' };
 
 /** Larguras de papel aceitas (mm), a área que a cabeça da térmica imprime de fato e a letra base (pt). */
-const PAPER = { 80: { page: 80, print: 72, base: 9.5, qr: 24 }, 58: { page: 58, print: 48, base: 7.8, qr: 20 } };
+const PAPER = { 80: { page: 80, print: 72, base: 12, qr: 24 }, 58: { page: 58, print: 48, base: 9.5, qr: 20 } };
 const paperOf = (width) => PAPER[Number(width)] || PAPER[80];
 
 /**
