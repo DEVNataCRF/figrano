@@ -404,6 +404,7 @@ export default function OrderApp({ menu: data, refCode, onReload = () => {} }) {
     etaFact(store),
     store.delivery && feeLabel(store),
     store.minOrder > 0 && `Mínimo ${money(store.minOrder)}`,
+    !store.pixOnline && 'Pagamento na entrega',
   ].filter(Boolean);
 
   return (
@@ -761,10 +762,14 @@ function CardDescription({ text }) {
   if (lines.length === 1) return <span className="product__desc">{lines[0]}</span>;
   const shown = lines.slice(0, 3);
   return (
-    <span className="product__list">
-      {shown.map((line) => <span key={line} className="product__list-item">{line}</span>)}
-      {lines.length > shown.length && <span className="product__list-more">e mais {lines.length - shown.length}</span>}
-    </span>
+    <>
+      <span className="product__list">
+        {shown.map((line) => <span key={line} className="product__list-item">{line}</span>)}
+        {lines.length > shown.length && <span className="product__list-more">e mais {lines.length - shown.length}</span>}
+      </span>
+      {/* No celular: uma frase corrida de até 2 linhas, para o cartão não ficar alto */}
+      <span className="product__desc product__desc--resumo">{lines.join(' · ')}</span>
+    </>
   );
 }
 
@@ -1193,11 +1198,12 @@ function Checkout({ slug, refCode, store, items, cart, onPlaced, onMenuStale = (
       </div><div className="checkout__col">
       <fieldset className="group">
         <legend>Pagamento</legend>
+        {!store.pixOnline && <p className="hint pay-on-delivery">Você paga só quando receber{store.pickup ? ' (ou na retirada)' : ''}: Pix ou cartão na maquininha, ou dinheiro.</p>}
         <div className="choice choice--stack">
           {store.payments.map((p) => (
             <label key={p}>
               <input type="radio" name="payment" checked={payment === p} onChange={() => setPayment(p)} />{' '}
-              {p === 'PIX' && store.pixOnline ? 'Pix agora, pelo site' : PAYMENT_LABELS[p] || p}
+              {p === 'PIX' ? (store.pixOnline ? 'Pix agora, pelo site' : 'Pix na maquininha') : PAYMENT_LABELS[p] || p}
             </label>
           ))}
         </div>

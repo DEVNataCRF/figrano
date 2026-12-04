@@ -272,3 +272,10 @@ test('todos os dias fechados: "delivery pausado", sem lista de sete "fechado"', 
   assert.match(out.replies[0], /No momento o delivery está pausado/);
   assert.doesNotMatch(out.replies[0], /Domingo: fechado/);
 });
+
+test('sem Pix pelo site, o robô avisa que o pagamento é na entrega', () => {
+  const { answerFaq } = require('../src/main/robo/respostas.js');
+  const store = { payments: ['Pix', 'Cartão de débito', 'Dinheiro'], payOnDelivery: true, pickup: true };
+  const r = answerFaq('aceita cartao?', { store, items: [] });
+  assert.match(r, /paga só quando receber \(ou na retirada\): Pix ou cartão na maquininha, ou dinheiro/);
+});

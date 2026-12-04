@@ -623,7 +623,15 @@ label.opt-row .opt-row__name { display: block; }
   .last-order { margin-top: var(--s2); }
   .notice { margin-top: var(--s3); }
 
-  /* Cartões mais enxutos */
+  /* Cartões mais enxutos: descrição em 2 linhas corridas e o "+" no canto da foto
+     (antes o "+" tinha uma linha só dele e cada cartão ocupava meia tela do iPhone) */
+  .product__list { display: none; }
+  .product__desc--resumo { display: -webkit-box; }
+  .product:not(.product--sem-foto) .product__action { display: none; }
+  .product:not(.product--sem-foto) .product__text { min-height: 88px; }
+  .product:not(.product--sem-foto) .product__quick { left: auto; right: calc(var(--s4) - 6px); bottom: calc(var(--s3) - 6px); }
+  .product:not(.product--sem-foto) .product__add { background: var(--surface); box-shadow: var(--shadow-float); }
+  .product:not(.product--sem-foto) .stepper--card { background: var(--surface); box-shadow: var(--shadow-float); }
   .products { gap: var(--s2); }
   .product__open { padding: var(--s3) var(--s4); gap: var(--s3); }
   .product__quick { bottom: var(--s3); }
@@ -667,3 +675,17 @@ label.opt-row .opt-row__name { display: block; }
 .attempt p { flex: 1 1 220px; margin: 0; }
 .attempt--warn { background: #FFF4D6; border-color: #F2C75C; }
 .attempt .btn { margin: 0; min-height: 40px; padding: 0 16px; }
+
+/* Resumo da descrição só aparece no celular (ver @media max-width: 600px) */
+@media (min-width: 601px) { .product__desc--resumo { display: none; } }
+
+/* Finalização nunca passa da largura do celular: a grade e os grupos encolhem até a tela
+   (o textarea tem largura natural maior que 370 px e empurrava o formulário para a direita) */
+.checkout, .checkout__cols { grid-template-columns: minmax(0, 1fr); }
+.checkout .group { min-width: 0; }
+.checkout input, .checkout select, .checkout textarea { max-width: 100%; box-sizing: border-box; }
+.checkout textarea { width: 100%; }
+@media (min-width: 900px) { .checkout__cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.field, .address-fields > * { min-width: 0; }
+.field { grid-template-columns: minmax(0, 1fr); }
+.field input, .field select, .field textarea { width: 100%; min-width: 0; }

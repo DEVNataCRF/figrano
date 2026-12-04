@@ -900,7 +900,9 @@ Se preferir pedir por esta conversa, digite *lista*.`;
   askPayment(session, out) {
     const payments = this.store.settings.store.payments;
     session.state = 'payment';
-    out.replies.push(`Qual a forma de pagamento?\n${payments.map((p, i) => `${i + 1}. ${p}`).join('\n')}`);
+    const onDelivery = this.store.settings.store.payOnDelivery
+      ? ` Você paga só quando receber${session.mode === 'pickup' ? ', na retirada' : ''} (Pix e cartão na maquininha).` : '';
+    out.replies.push(`Qual a forma de pagamento?${onDelivery}\n${payments.map((p, i) => `${i + 1}. ${p}`).join('\n')}`);
   }
 
   setPayment(session, method) {

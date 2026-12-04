@@ -401,6 +401,8 @@ class Platform {
       pickup: c.acceptsPickup,
       // Brinde do pedido 100, 200...: o robô cita quando perguntam de promoção
       gift: c.gift || null,
+      // Sem Pix pelo site, tudo é pago na entrega/retirada (maquininha ou dinheiro)
+      payOnDelivery: !c.pixOnline?.enabled,
     };
   }
 

@@ -171,7 +171,10 @@ function answerFaq(rawText, { store, items, link, hasActiveOrder = false }) {
   if (has(text, PAY) || asksPayment || /\b(aceita|aceitam|tem|pode ser|da pra pagar|posso pagar)\b.*\b(pix|cartao|debito|credito|dinheiro|vale)\b/.test(text)) {
     const list = (store.payments || []).filter(Boolean);
     if (!list.length) return null;
-    return `Aceitamos: ${list.join(', ')}.${pedirAqui}`;
+    const when = store.payOnDelivery
+      ? ` Você paga só quando receber${store.pickup ? ' (ou na retirada)' : ''}: Pix ou cartão na maquininha, ou dinheiro.`
+      : '';
+    return `Aceitamos: ${list.join(', ')}.${when}${pedirAqui}`;
   }
 
   // Pedido mínimo
