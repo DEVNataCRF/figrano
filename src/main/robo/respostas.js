@@ -76,12 +76,30 @@ const FEE = ['taxa', 'frete', 'cobra entrega', 'cobram entrega', 'entrega custa'
 const PAY = ['aceita', 'aceitam', 'forma de pagamento', 'formas de pagamento', 'como pago', 'como pagar', 'pagamento', 'passa cartao', 'tem maquininha', 'maquininha'];
 const TIME = ['quanto tempo', 'tempo de entrega', 'demora quanto', 'demora muito', 'leva quanto tempo', 'em quanto tempo', 'tempo de preparo'];
 const MIN = ['pedido minimo', 'valor minimo', 'minimo'];
+const PROMO = /\b(promo|promos|promocao|promocoes|promocional|desconto|descontos|cupom|cupons|cupon|oferta|ofertas|liquidacao)\b/;
 const DIETARY = /\b(gluten|lactose|sem leite|alergi|intoleran|celiac|vegan|vegetarian|diet|diabetic|zero acucar|sem acucar|amendoim|castanha|sem ovo)/;
 const DELIVERY_Q = /\b(entrega|entregam|entregar|delivery)\b/;
 const DELIVERY_ASK = /\b(faz|fazem|tem|voces|vcs|vc|da pra|consegue|chega|atende|atendem)\b/;
 // Palavras que mostram que "tem ...?" não é nome de comida
 const NOT_FOOD = /\b(entrega|opcao|opcoes|alguma|algum|algo|coisa|vaga|horario|desconto|promocao|troco|maquininha|estacionamento|mesa|wifi|lugar)\b/;
 const HAS = /^(voces |vcs |vc |voce )?(tem|teria|vende|vendem|faz|fazem)\b/;
+
+/** "a, b ou c" */
+const orList = (list) => (list.length > 1 ? `${list.slice(0, -1).join(', ')} ou ${list[list.length - 1]}` : list[0] || '');
+
+function promoAnswer(store, link) {
+  const gift = store.gift;
+  const options = (gift?.options || []).map((o) => String(o).trim()).filter(Boolean);
+  const cardapio = link ? `
+
+O cardápio completo está aqui: ${link}` : '';
+  if (gift?.enabled && options.length) {
+    const every = Number(gift.every) >= 10 ? Number(gift.every) : 100;
+    const premio = options.length > 1 ? `um brinde à escolha (${orList(options)})` : options[0];
+    return `Promoção ativa no momento a gente não tem. Mas tem um mimo 🎁: quem faz o pedido ${every}, ${every * 2}, ${every * 3}… ganha ${premio}. Pode ser o seu!${cardapio}`;
+  }
+  return `Promoção ativa no momento a gente não tem.${link ? ` Mas vale dar uma olhada no cardápio: ${link}` : ''}`;
+}
 
 /**
  * @param {string} rawText mensagem do cliente
@@ -97,6 +115,9 @@ function answerFaq(rawText, { store, items, link, hasActiveOrder = false }) {
   if (DIETARY.test(text)) {
     return { text: 'Sobre ingredientes, alergia e restrição alimentar, prefiro não arriscar: já avisei a Sil e ela te responde certinho por aqui.', notifySil: true };
   }
+
+  // Promoção: sem promoção cadastrada, diz com franqueza e lembra do brinde do pedido 100, 200...
+  if (PROMO.test(text)) return promoAnswer(store, link);
 
   const bairros = store.neighborhoods || [];
   const bairro = bairros.length ? findNeighborhood(text, bairros) : null;

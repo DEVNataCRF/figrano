@@ -182,7 +182,7 @@ test('status do pedido informa o último pedido do cliente', async () => {
     customer: { chatId: CHAT, name: 'Ana' }, items: [{ name: 'Calabresa', qty: 1, price: 40 }], mode: 'pickup', payment: 'Pix',
   });
   store.setOrderStatus(order.id, 'preparing');
-  assert.match((await say('cadê meu pedido')).replies[0], /#1 está \*em produção\*/);
+  assert.match((await say('cadê meu pedido')).replies[0], /#1: \*em produção\*/);
 });
 
 test('mensagem do botão "Continuar no WhatsApp" do site responde o status, mesmo com IA ligada', async () => {
@@ -194,7 +194,7 @@ test('mensagem do botão "Continuar no WhatsApp" do site responde o status, mesm
   store.setOrderStatus(order.id, 'preparing');
   const { replies } = await say(`Oi! Acabei de fazer o pedido #${order.number} pelo site. Pode me avisar por aqui?`);
   assert.equal(replies.length, 1);
-  assert.match(replies[0], /#1 está \*em produção\*/);
+  assert.match(replies[0], /#1: \*em produção\*/);
 });
 
 test('pausa expira sozinha', () => {
@@ -292,4 +292,51 @@ test('Natal: a resposta lembra das vasilhas etiquetadas e da entrada de 50%', as
   const text = out.replies.join('\n');
   assert.match(text, /vasilhas ETIQUETADAS com o seu nome/);
   assert.match(text, /50% de entrada/);
+});
+
+test('acompanhamento completo: itens, entrega, previsão em horário, troco e total', () => {
+  const { orderStatusText } = require('../src/main/robo/engine');
+  const created = Date.parse('2026-12-04T22:00:00Z'); // 19:00 em Brasília
+  const order = {
+    number: 7, status: 'preparing', mode: 'delivery', address: 'Rua Zulmira Matos, 33 - Centro',
+    items: [{ qty: 2, name: '25 salgadinhos' }, { qty: 1, name: 'Sem Parar' }],
+    payment: 'Dinheiro', changeFor: 100, total: 94, createdAt: created, acceptedAt: new Date(created + 5 * 60e3).toISOString(), delayMinutes: 10,
+  };
+  const store = { eta: { delivery: { min: 40, max: 50 }, pickup: { min: 20, max: 30 } } };
+  const text = orderStatusText(order, store, 'http://site.test/pedido', created + 10 * 60e3);
+  assert.match(text, /^Pedido #7: \*em produção\* 👩‍🍳/);
+  assert.match(text, /2x 25 salgadinhos\n1x Sem Parar/);
+  assert.match(text, /🛵 Entrega: Rua Zulmira Matos, 33 - Centro/);
+  assert.match(text, /🕒 Previsão: entre 19:55 e 20:05/); // aceite 19:05 + atraso 10 + 40/50 min
+  assert.match(text, /💳 Dinheiro \(troco para R\$ 100,00\)/);
+  assert.match(text, /\*Total: R\$ 94,00\*\n\nAcompanhe ao vivo: http:\/\/site\.test\/pedido$/);
+  // Entregue: só a linha do status (sem repetir itens nem previsão)
+  assert.equal(orderStatusText({ ...order, status: 'done' }, store, null), 'Pedido #7: *entregue* 🎉');
+  // Previsão que já passou não aparece
+  assert.doesNotMatch(orderStatusText(order, store, null, created + 3 * 3600e3), /Previsão/);
+});
+
+test('saudação lembra o último pedido entregue (e não quebra sem ele)', async () => {
+  const { say, store } = setup();
+  let consultas = 0;
+  store.pastOrderOf = async () => {
+    consultas += 1;
+    return { number: 2960, createdAt: '2026-11-28T22:00:00Z', items: [{ name: 'Sem Parar', quantity: 1 }, { name: 'Coca-Cola 1,5L', quantity: 1 }] };
+  };
+  const first = (await say('boa noite')).replies[0];
+  assert.match(first, /Da última vez \(28\/11\) você levou 1x Sem Parar e 1x Coca-Cola 1,5L 😋/);
+  await say('oi');
+  assert.equal(consultas, 1, 'consulta no máximo 1x por hora');
+
+  const other = setup();
+  other.store.pastOrderOf = async () => { throw new Error('sem internet'); };
+  const reply = (await other.say('oi')).replies[0];
+  assert.match(reply, /atendimento/);
+  assert.doesNotMatch(reply, /Da última vez/);
+});
+
+test('"tem promoção de porção?" chega na resposta de promoção (não vira cardápio nem IA)', async () => {
+  const { say } = setup();
+  const reply = (await say('tem promoção de porção?')).replies[0];
+  assert.match(reply, /Promoção ativa no momento a gente não tem/);
 });

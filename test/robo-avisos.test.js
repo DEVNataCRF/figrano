@@ -76,7 +76,7 @@ test('"quero acompanhar meu pedido" responde o status e o link', async () => {
   store.createOrder({ customer: { chatId: 'c@c.us', name: 'Ana', phone: '5528999990001' }, items: [{ name: 'Coxinha', qty: 10, price: 3.5 }], mode: 'pickup', payment: 'Pix' });
   store.setOrderStatus(store.orders[0].id, 'out');
   const out = await engine.handle({ chatId: 'c@c.us', type: 'chat', text: 'quero acompanhar meu pedido' });
-  assert.match(out.replies[0], /saiu para entrega[\s\S]*Acompanhe aqui: http:\/\/site\.test/);
+  assert.match(out.replies[0], /saiu para entrega[\s\S]*Acompanhe ao vivo: http:\/\/site\.test/);
 });
 
 test('pedido confirmado: modelo com itens, taxa, total, pagamento e onde entrega', () => {

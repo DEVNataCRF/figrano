@@ -340,6 +340,15 @@ class BotEngine {
       return out;
     }
 
+    // Saudação: busca (no máximo 1x por hora) o último pedido entregue, para lembrar na resposta
+    const plainText = normalize(text);
+    if (session.state === 'idle' && this.store.pastOrderOf
+      && (hasAny(` ${plainText} `, INTENTS.greeting.map((w) => ` ${w} `)) || plainText.length <= 3)
+      && Date.now() - (session.pastAt || 0) > 60 * 60e3) {
+      session.pastAt = Date.now();
+      session.pastOrder = await Promise.resolve(this.store.pastOrderOf(session.phone)).catch(() => null);
+    }
+
     const handled = await this.rules(session, text, out);
     if (!handled) {
       const answered = await this.askAi(session, text, out);
@@ -498,8 +507,10 @@ A Sil confirma cada encomenda por aqui, com o valor final. A encomenda fica gara
       );
       return;
     }
+    const past = pastOrderText(session.pastOrder);
     out.replies.push(
       `${hello} Aqui é o atendimento do ${store.name}.\n\n`
+      + (past ? `${past}\n\n` : '')
       + (link ? `O jeito mais rápido de pedir é pelo nosso cardápio digital:\n${link}\n\nOu responda com o número:\n` : 'Responda com o número do que precisa:\n')
       + '1. Ver cardápio e fazer pedido\n'
       + '2. Horário de funcionamento\n'
@@ -1029,8 +1040,7 @@ Se preferir pedir por esta conversa, digite *lista*.`;
     const order = this.store.lastOrderOf(session.chatId, session.phone);
     let message;
     if (order) {
-      const link = this.trackingLink(order);
-      message = `Seu pedido #${order.number} está *${STATUS_LABELS[order.status] || order.status}*.${link ? `\n\nAcompanhe aqui: ${link}` : ''}`;
+      message = orderStatusText(order, this.store.settings.store, this.trackingLink(order), this.now().getTime());
     } else {
       const site = this.onlineLink(session.chatId);
       message = `Não encontrei pedido seu por aqui.${site ? ` Para fazer um pedido, use nosso cardápio digital:\n${site}` : ''}`;
@@ -1217,4 +1227,44 @@ function nextQuestion(session) {
   return 'posso enviar o pedido?';
 }
 
-module.exports = { BotEngine, normalize, parseSelection, parseMoney, phoneFromChatId };
+/** "1x Sem Parar, 2x Coca 1,5L e mais 2 itens" */
+function itemsLine(items, max = 3) {
+  const list = (items || []).map((i) => `${i.quantity ?? i.qty}x ${i.name}`);
+  if (list.length <= max) return list.length > 1 ? `${list.slice(0, -1).join(', ')} e ${list[list.length - 1]}` : list[0] || '';
+  const rest = list.length - max;
+  return `${list.slice(0, max).join(', ')} e mais ${rest} ${rest === 1 ? 'item' : 'itens'}`;
+}
+
+/** Saudação: "Da última vez (28/11) você levou 1x Sem Parar e 1x Coca 1,5L 😋 …" */
+function pastOrderText(past) {
+  if (!past?.items?.length) return '';
+  const when = past.createdAt ? new Date(past.createdAt).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'America/Sao_Paulo' }) : '';
+  return `Da última vez${when ? ` (${when})` : ''} você levou ${itemsLine(past.items)} 😋 Se bater a vontade de novo, é só escolher no cardápio.`;
+}
+
+const STATUS_ICONS = { awaiting_pix: '🧾', new: '📝', preparing: '👩‍🍳', out: '🛵', ready: '✅', done: '🎉', canceled: '❌' };
+const hhmm = (ms) => new Date(ms).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
+
+/** Acompanhamento: status, itens, entrega/retirada, previsão em horário, pagamento e total. */
+function orderStatusText(order, store, link, now = Date.now()) {
+  const label = STATUS_LABELS[order.status] || order.status;
+  const head = `Pedido #${order.number}: *${label}* ${STATUS_ICONS[order.status] || ''}`.trim();
+  const tail = link ? `\n\nAcompanhe ao vivo: ${link}` : '';
+  if (order.status === 'done' || order.status === 'canceled') return `${head}${tail}`;
+  const lines = [head, '', ...(order.items || []).map((i) => `${i.qty}x ${i.name}`), ''];
+  if (order.mode === 'pickup') lines.push(`📍 Retirada${store?.address ? `: ${store.address}` : ''}`);
+  else if (order.address) lines.push(`🛵 Entrega: ${order.address}`);
+  // Previsão em horário (do aceite; antes dele, da hora do pedido), somando o atraso avisado
+  const range = order.mode === 'pickup' ? store?.eta?.pickup : store?.eta?.delivery;
+  if (['new', 'preparing', 'out'].includes(order.status) && range?.min > 0) {
+    const base = (order.acceptedAt ? new Date(order.acceptedAt).getTime() : order.createdAt) + (Number(order.delayMinutes) || 0) * 60e3;
+    const from = base + range.min * 60e3;
+    const to = base + Math.max(range.max, range.min) * 60e3;
+    if (to > now) lines.push(`🕒 Previsão: ${to > from ? `entre ${hhmm(from)} e ${hhmm(to)}` : `por volta das ${hhmm(from)}`}`);
+  }
+  if (order.payment) lines.push(`💳 ${order.payment}${order.changeFor ? ` (troco para ${money(order.changeFor)})` : ''}`);
+  lines.push(`*Total: ${money(order.total)}*`);
+  return lines.join('\n') + tail;
+}
+
+module.exports = { BotEngine, normalize, parseSelection, parseMoney, phoneFromChatId, orderStatusText, pastOrderText };

@@ -93,3 +93,17 @@ test('brinde: robô grava a escolha; já escolhido no site, não intercepta', as
   assert.equal(chosen.length, 1);
   assert.equal(store.pendingGift(chatId), null);
 });
+
+test('promoção: sem promoção diz com franqueza e lembra do brinde do pedido 100, 200...', () => {
+  const link = 'https://pedidos.test';
+  const comBrinde = { gift: { enabled: true, every: 100, options: ['10 mini churros', 'Coca 1,5L'] } };
+  for (const pergunta of ['tem promoção de porção?', 'tem algum desconto?', 'Tem cupom?', 'qual a oferta de hoje']) {
+    const r = answerFaq(pergunta, { store: comBrinde, items: [], link });
+    assert.match(r, /Promoção ativa no momento a gente não tem/, pergunta);
+    assert.match(r, /pedido 100, 200, 300… ganha um brinde à escolha \(10 mini churros ou Coca 1,5L\)/, pergunta);
+    assert.match(r, /https:\/\/pedidos\.test$/, pergunta);
+  }
+  const semBrinde = answerFaq('tem promoção?', { store: { gift: { enabled: false, every: 100, options: [] } }, items: [], link });
+  assert.equal(semBrinde, 'Promoção ativa no momento a gente não tem. Mas vale dar uma olhada no cardápio: https://pedidos.test');
+  assert.doesNotMatch(semBrinde, /brinde/);
+});

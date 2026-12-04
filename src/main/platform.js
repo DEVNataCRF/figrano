@@ -399,6 +399,8 @@ class Platform {
       payments: c.payments.map((p) => PAYMENT_LABELS[p]).filter(Boolean),
       delivery: c.acceptsDelivery,
       pickup: c.acceptsPickup,
+      // Brinde do pedido 100, 200...: o robô cita quando perguntam de promoção
+      gift: c.gift || null,
     };
   }
 
@@ -461,6 +463,26 @@ class Platform {
     const own = this.orders.filter((o) => (o.chatRef && this.chatIdForRef(o.chatRef) === chatId)
       || (digits.length === 8 && String(o.customerPhone).replace(/\D/g, '').endsWith(digits)));
     return own.length ? this.toLocal(own[0]) : null;
+  }
+
+  /**
+   * Último pedido ENTREGUE do cliente (qualquer dia dos últimos 180), para a saudação lembrar
+   * "da última vez você pediu…". Guarda por 30 min; sem conexão, simplesmente não lembra.
+   */
+  async pastOrderOf(phone) {
+    const digits = String(phone || '').replace(/\D/g, '');
+    if (digits.length < 10) return null;
+    this.pastCache ??= new Map();
+    const hit = this.pastCache.get(digits);
+    if (hit && Date.now() - hit.at < 30 * 60e3) return hit.value;
+    let value = null;
+    try {
+      value = await this.request('GET', `/delivery/orders/last-done?phone=${encodeURIComponent(digits)}`);
+    } catch {
+      return null;
+    }
+    this.pastCache.set(digits, { at: Date.now(), value });
+    return value;
   }
 
   /** Página de acompanhamento do pedido no site (precisa dos 4 últimos dígitos do telefone). */

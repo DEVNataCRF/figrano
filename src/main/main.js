@@ -186,6 +186,7 @@ function connectedStore(local, plat) {
       if (prop === 'numberedItems') return () => plat.numberedItems();
       if (prop === 'createOrder') return (input) => plat.createOrder(input);
       if (prop === 'lastOrderOf') return (chatId, phone) => plat.lastOrderOf(chatId, phone);
+      if (prop === 'pastOrderOf') return (phone) => plat.pastOrderOf(phone);
       if (prop === 'orders') return plat.localOrders();
       if (prop === 'menu') return { categories: plat.menu?.categories || [] };
       const value = Reflect.get(target, prop, target);
