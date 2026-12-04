@@ -351,3 +351,9 @@ test('robô desligado responde só aos números de teste', () => {
   assert.equal(robotAnswers({ status: 'active' }, { phone: '1' }), true);
   assert.equal(robotAnswers({ status: 'alerts', testNumbers: '28999170001' }, { phone: '5528999170001' }), true);
 });
+
+test('delivery desligado: a mensagem de fechado mostra o horário da semana', () => {
+  const { hoursText } = require('../src/main/robo/format');
+  const week = { 0: { open: '18:00', close: '23:30' }, 1: { closed: true }, 2: { closed: true }, 3: { closed: true }, 4: { open: '18:00', close: '23:30' }, 5: { open: '18:00', close: '23:30' }, 6: { open: '18:00', close: '23:30' } };
+  assert.equal(hoursText(week), 'Quinta a domingo: 18:00 às 23:30');
+});

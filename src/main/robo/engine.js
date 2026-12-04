@@ -470,7 +470,7 @@ ${whoOf(this.store.settings.store).A} confirma cada encomenda por aqui, com o va
     if (text === '1' || hasAny(text, INTENTS.menu)) { this.startOrdering(session, out); return true; }
     if (text === '2' || hasAny(text, INTENTS.hours)) {
       const open = storeOpen(store, this.now());
-      out.replies.push(`${open ? 'Estamos abertos agora, pode pedir! 😊' : 'Agora estamos fechados, mas já anota o nosso horário:'}\n\n${hoursText(store.hours)}`);
+      out.replies.push(`${open ? 'Estamos abertos agora, pode pedir! 😊' : 'Agora estamos fechados, mas já anota o nosso horário:'}\n\n${hoursText(open ? store.hours : store.weekHours || store.hours)}`);
       return true;
     }
     if (text === '3' || hasAny(text, INTENTS.address)) {
@@ -496,9 +496,9 @@ ${whoOf(this.store.settings.store).A} confirma cada encomenda por aqui, com o va
       // Fechado: avisa logo na saudação (antes o cliente só descobria ao tentar pedir)
       out.replies.push(
         `${hello} Que bom ter você por aqui! Aqui é o atendimento do ${store.name} 😊\n\n`
-        + (allClosed(store.hours)
+        + (allClosed(store.weekHours || store.hours)
           ? '*No momento o delivery está pausado.*\n\n'
-          : `*No momento estamos fechados.* Nosso horário:\n${hoursText(store.hours)}\n\n`)
+          : `*No momento estamos fechados.* Nosso horário:\n${hoursText(store.weekHours || store.hours)}\n\n`)
         + (link ? `Você já pode ver o cardápio aqui:\n${link}\n\n` : '')
         + 'Se precisar, responda com o número:\n'
         + '3. Endereço\n'
@@ -537,7 +537,7 @@ ${whoOf(this.store.settings.store).A} confirma cada encomenda por aqui, com o va
     const nowMs = this.now().getTime();
     if (nowMs - session.closedNoticeAt > CLOSED_NOTICE_GAP_MS) {
       session.closedNoticeAt = nowMs;
-      out.replies.push(`Poxa, agora estamos fechados e não dá para receber pedidos 😕 Mas volta no nosso horário que a gente te atende com carinho:\n\n${hoursText(store.hours)}`);
+      out.replies.push(`Poxa, agora estamos fechados e não dá para receber pedidos 😕 Mas volta no nosso horário que a gente te atende com carinho:\n\n${hoursText(store.weekHours || store.hours)}`);
     }
     return true;
   }
@@ -641,7 +641,9 @@ ${link}`;
       if (!item || qty < 1 || qty > MAX_QTY) { unknown.push(pick.number); continue; }
       // Esgotado no painel: não entra no carrinho
       if (item.available === false) { soldOut.push(item.name); continue; }
-      const notes = String(pick.notes || '').trim();
+      // Observação que só repete o nome do item ("sem parar" no Sem Parar) não é observação
+      const rawNotes = String(pick.notes || '').trim();
+      const notes = rawNotes && normalize(item.name).includes(normalize(rawNotes)) ? '' : rawNotes;
       const line = session.cart.find((l) => l.itemId === item.id && l.notes === notes);
       if (line) line.qty += qty;
       else session.cart.push({ itemId: item.id, name: item.name, price: item.price, qty, notes });

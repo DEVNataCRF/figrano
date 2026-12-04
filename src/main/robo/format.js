@@ -51,13 +51,23 @@ function allClosed(hours) {
 
 function hoursText(hours) {
   if (allClosed(hours)) return 'No momento o delivery está pausado.';
-  const lines = [];
-  for (let day = 0; day < 7; day++) {
+  // Só os dias abertos, de segunda a domingo, juntando dias seguidos com o mesmo horário:
+  // "Quinta a domingo: 18:00 às 23:30" (antes eram 7 linhas, com "fechado" nos outros dias)
+  const slotText = (s) => (s.open === s.close ? '24 horas' : `${s.open} às ${s.close}`);
+  const groups = [];
+  for (const day of [1, 2, 3, 4, 5, 6, 0]) {
     const slot = hours?.[day];
-    const label = DAY_NAMES[day][0].toUpperCase() + DAY_NAMES[day].slice(1);
-    lines.push(!slot || slot.closed ? `${label}: fechado` : slot.open === slot.close ? `${label}: 24 horas` : `${label}: ${slot.open} às ${slot.close}`);
+    if (!slot || slot.closed) { groups.push(null); continue; }
+    const last = groups[groups.length - 1];
+    if (last && last.text === slotText(slot)) last.days.push(day);
+    else groups.push({ days: [day], text: slotText(slot) });
   }
-  return lines.join('\n');
+  const label = (d) => DAY_NAMES[d];
+  return groups.filter(Boolean).map((g) => {
+    const first = label(g.days[0]);
+    const name = g.days.length === 1 ? first : `${first} ${g.days.length === 2 ? 'e' : 'a'} ${label(g.days[g.days.length - 1])}`;
+    return `${name[0].toUpperCase()}${name.slice(1)}: ${g.text}`;
+  }).join('\n');
 }
 
 /** Cardápio numerado, como o cliente recebe. `items` vem de Store.numberedItems(). */

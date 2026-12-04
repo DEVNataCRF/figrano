@@ -389,6 +389,8 @@ class Platform {
       address: c.pickupAddress || local.address,
       phone: menu.whatsappPhone || local.phone,
       hours: c.enabled ? c.hours : Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((d) => [d, { closed: true, open: '00:00', close: '00:00' }])),
+      // Horário da semana cadastrado, mesmo com o delivery desligado: o robô sempre informa
+      weekHours: c.hours,
       // Atalho "abrir/fechar agora" do painel (vale até override.until)
       override: c.override || null,
       deliveryFee: c.deliveryFee,

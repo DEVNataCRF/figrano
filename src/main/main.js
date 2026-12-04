@@ -368,7 +368,10 @@ async function respond(chatId, msg) {
     if (effect.type === 'order_created') {
       alertSound('pedido');
       if (effect.order.address) store.rememberAddress(effect.order.address);
-      notify(`Novo pedido #${effect.order.number}`, `${effect.order.customer.name} · ${money(effect.order.total)}`, 'orders');
+      // Pedido do robô também entra no aceite automático (antes só o do site: o do robô já nascia "conhecido")
+      const auto = effect.order.status === 'new' && autoAccept.enabled();
+      notify(`Novo pedido #${effect.order.number} pelo WhatsApp${auto ? ' · aceito e impresso' : ''}`, `${effect.order.customer.name} · ${money(effect.order.total)}`, 'orders');
+      if (auto) autoAcceptAndPrint(effect.order).catch((error) => console.error('[sabores] aceite automático falhou:', error));
     } else if (effect.type === 'handoff') {
       alertSound('sil');
       notify('Cliente pediu atendente', `${effect.handoff.name}: ${effect.handoff.motive}`.slice(0, 120), 'handoffs');

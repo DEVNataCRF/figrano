@@ -260,7 +260,7 @@ test('saudação com a loja fechada avisa logo e mostra o horário', async () =>
   store.updateSettings('store', { name: 'Sabores', hours: Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((d) => [d, { closed: d === 3, open: '18:00', close: '23:00' }])) });
   const engine = new BotEngine({ store, now: () => OPEN_TIME });
   const out = await engine.handle({ chatId: 'f@c.us', name: 'Ana', type: 'chat', text: 'oi' });
-  assert.match(out.replies[0], /No momento estamos fechados[\s\S]*Quarta: fechado/);
+  assert.match(out.replies[0], /No momento estamos fechados[\s\S]*Segunda e terça: 18:00 às 23:00\nQuinta a domingo/);
   assert.doesNotMatch(out.replies[0], /1\. Ver cardápio e fazer pedido/);
 });
 
