@@ -268,8 +268,8 @@ class BotEngine {
     const out = { replies: [], effects: [] };
     const settings = this.store.settings;
 
-    // Robô desligado ou em "só avisos" não responde ninguém.
-    if (settings.bot.status !== 'active') return out;
+    // Robô desligado ou em "só avisos" não responde ninguém, menos os números de teste.
+    if (!robotAnswers(settings.bot, msg)) return out;
     if (this.store.isPaused(msg.chatId, this.now().getTime())) return out;
 
     // Resposta à escolha do brinde ("1", "os churros"): grava no pedido e confirma
@@ -1269,4 +1269,19 @@ function orderStatusText(order, store, link, now = Date.now()) {
   return lines.join('\n') + tail;
 }
 
-module.exports = { BotEngine, normalize, parseSelection, parseMoney, phoneFromChatId, orderStatusText, pastOrderText };
+/**
+ * O robô responde esta conversa? Ligado: todo mundo. Desligado ou "só avisos": só os números de
+ * teste (Ajustes → Robô), para testar com o próprio celular sem ligar para os clientes.
+ * Compara os 8 últimos dígitos (com ou sem 55, DDD e o 9 da frente).
+ */
+function robotAnswers(bot, msg) {
+  if (bot?.status === 'active') return true;
+  const tails = String(bot?.testNumbers || '').split(/[\n,;]+/).map((n) => n.replace(/\D/g, '')).filter((n) => n.length >= 8).map((n) => n.slice(-8));
+  if (!tails.length) return false;
+  const own = [msg?.phone, String(msg?.chatId || '').endsWith('@c.us') ? String(msg.chatId).split('@')[0] : '']
+    .map((n) => String(n || '').replace(/\D/g, '')).filter((n) => n.length >= 8);
+  return own.some((n) => tails.includes(n.slice(-8)));
+}
+
+module.exports = {
+  robotAnswers, BotEngine, normalize, parseSelection, parseMoney, phoneFromChatId, orderStatusText, pastOrderText };

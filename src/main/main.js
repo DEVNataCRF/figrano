@@ -8,7 +8,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 
 const { Store } = require('./store');
-const { BotEngine } = require('./robo/engine');
+const { BotEngine, robotAnswers } = require('./robo/engine');
 const { AiResponder } = require('./ia/ai');
 const { menuText, money } = require('./robo/format');
 const { statusAviso, reviewRequest, receivedMessage, awaitingPixMessage, pixConfirmedMessage, delayMessage } = require('./robo/avisos');
@@ -314,7 +314,8 @@ function onWhatsappMessage(msg) {
 
   // Mensagem de voz: transcreve pela API (Whisper na Cloudflare) e o robô trata como texto.
   // Sem o serviço, segue como áudio e o robô pede para escrever.
-  if (msg.type === 'ptt' || msg.type === 'audio') {
+  // (só transcreve quando o robô vai responder: ligado, ou número de teste com ele desligado)
+  if ((msg.type === 'ptt' || msg.type === 'audio') && robotAnswers(bot, msg)) {
     receiveQueue.push(async () => {
       let heard = null;
       try {
@@ -1031,7 +1032,8 @@ function startHealthChecks() {
     diag.definir('impressora', impressora);
     if (impressora !== lastPrinter) console.log(`[impressão] impressora: ${impressora}`);
     lastPrinter = impressora;
-    diag.definir('robo', store.settings.bot.status);
+    const testes = String(store.settings.bot.testNumbers || '').split(/[\n,;]+/).filter((n) => n.replace(/\D/g, '').length >= 8).length;
+    diag.definir('robo', store.settings.bot.status !== 'active' && testes ? `${store.settings.bot.status} (teste: ${testes} número(s))` : store.settings.bot.status);
     diag.definir('ia', store.settings.ai.enabled ? store.settings.ai.provider : 'desligada');
   };
   check();

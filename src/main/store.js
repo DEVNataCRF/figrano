@@ -47,6 +47,8 @@ function defaultData() {
         soundAlerts: true,
         // Ruas e lugares da cidade: dica para a transcrição de áudio acertar os nomes
         knownStreets: 'Avenida Francisco Lacerda de Aguiar\nRua do Teatro',
+        // Com o robô desligado, ele responde só a estes números (um por linha): teste sem ligar para todos
+        testNumbers: '',
       },
       ai: {
         enabled: false,

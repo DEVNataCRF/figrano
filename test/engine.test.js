@@ -340,3 +340,14 @@ test('"tem promoção de porção?" chega na resposta de promoção (não vira c
   const reply = (await say('tem promoção de porção?')).replies[0];
   assert.match(reply, /Promoção ativa no momento a gente não tem/);
 });
+
+test('robô desligado responde só aos números de teste', () => {
+  const { robotAnswers } = require('../src/main/robo/engine');
+  const bot = { status: 'inactive', testNumbers: '(28) 99917-0001\n28 9 8888-7777' };
+  assert.equal(robotAnswers(bot, { phone: '5528999170001', chatId: 'x@lid' }), true);
+  assert.equal(robotAnswers(bot, { chatId: '552888887777@c.us' }), true);
+  assert.equal(robotAnswers(bot, { phone: '5528999990000' }), false);
+  assert.equal(robotAnswers({ status: 'inactive', testNumbers: '' }, { phone: '5528999170001' }), false);
+  assert.equal(robotAnswers({ status: 'active' }, { phone: '1' }), true);
+  assert.equal(robotAnswers({ status: 'alerts', testNumbers: '28999170001' }, { phone: '5528999170001' }), true);
+});
