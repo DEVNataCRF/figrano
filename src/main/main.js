@@ -20,6 +20,7 @@ const { WhatsApp } = require('./whatsapp');
 const { iconPng, alertDotPng } = require('./icon');
 const QRCode = require('qrcode');
 const { renderReceipt, customerKind, KINDS, paperOf, pageHeightMicrons } = require('./comanda');
+const { DOTS_PER_MM, rasterFromBgra, isThermalPrinter, sendRaw } = require('./escpos');
 const { mapsUrl, etaRanges, paymentInstructions, displayPhone } = require('./comanda-dados');
 const { exampleOrder } = require('./comanda-exemplo');
 const { startUpdater } = require('./updater');
@@ -779,6 +780,41 @@ function receiptStore(paperWidth) {
   };
 }
 
+/**
+ * Comanda direto na térmica: o mesmo HTML vira imagem com 8 pontos/mm (203 dpi), recortada na
+ * área que a cabeça alcança, e vai crua em ESC/POS (ver escpos.js).
+ */
+async function printReceiptEscPos(html, paperWidth, deviceName) {
+  const paper = paperOf(paperWidth);
+  const cssWidth = Math.round(paper.page * 96 / 25.4);
+  const zoom = (paper.page * DOTS_PER_MM) / cssWidth;
+  const win2 = new BrowserWindow({
+    show: false, width: Math.round(cssWidth * zoom), height: 800, useContentSize: true, paintWhenInitiallyHidden: true,
+    webPreferences: { sandbox: true, javascript: true, contextIsolation: true, zoomFactor: zoom, offscreen: true },
+  });
+  try {
+    await win2.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
+    const cssHeight = await win2.webContents.executeJavaScript('Math.ceil(document.body.getBoundingClientRect().height)');
+    const fullW = Math.round(cssWidth * zoom);
+    const fullH = Math.ceil(cssHeight * zoom);
+    win2.setContentSize(fullW, fullH);
+    await new Promise((r) => setTimeout(r, 250)); // pinta no tamanho novo
+    let image = await win2.webContents.capturePage({ x: 0, y: 0, width: fullW, height: fullH });
+    const size = image.getSize();
+    if (size.width !== fullW) image = image.resize({ width: fullW, height: fullH, quality: 'best' });
+    // Corta as margens laterais desenhadas: fica só a largura que a cabeça imprime
+    const side = Math.round(((paper.page - paper.print) / 2) * DOTS_PER_MM);
+    const printW = Math.floor((paper.print * DOTS_PER_MM) / 8) * 8;
+    const cropped = image.crop({ x: side, y: 0, width: printW, height: fullH });
+    const { width, height } = cropped.getSize();
+    await sendRaw(deviceName, rasterFromBgra(cropped.toBitmap(), width, height));
+  } catch (error) {
+    throw new Error(`Não consegui imprimir na impressora "${deviceName}" (${error.message}). Confira se ela está ligada.`);
+  } finally {
+    if (!win2.isDestroyed()) win2.destroy();
+  }
+}
+
 /** HTML pronto de uma comanda (o mesmo da impressão: a pré-visualização mostra exatamente isto). */
 async function receiptPage(kind, order, paperWidth) {
   const info = receiptStore(paperWidth);
@@ -798,6 +834,10 @@ async function receiptPage(kind, order, paperWidth) {
 async function printReceipt(kind, order) {
   if (!order) throw new Error('Pedido não encontrado.');
   const { html, paperWidth } = await receiptPage(kind, order);
+  const deviceName = store.settings.app?.printerName || '';
+  // Térmica: direto em ESC/POS (o driver de POS-80 solta papel em branco com página personalizada)
+  const mode = store.settings.app?.printMode || (isThermalPrinter(deviceName) ? 'escpos' : 'windows');
+  if (deviceName && mode === 'escpos') return printReceiptEscPos(html, paperWidth, deviceName);
   // JS ligado só para medir a altura; o HTML tem CSP sem script e o texto do cliente vem escapado
   const printer = new BrowserWindow({
     show: false, width: Math.round(paperWidth * 96 / 25.4), height: 800, useContentSize: true,
@@ -806,7 +846,6 @@ async function printReceipt(kind, order) {
   try {
     await printer.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
     const heightPx = await printer.webContents.executeJavaScript('Math.ceil(document.body.getBoundingClientRect().height)');
-    const deviceName = store.settings.app?.printerName || '';
     await new Promise((resolve, reject) => {
       printer.webContents.print({
         // Com impressora escolhida em Ajustes, sai direto (sem a janela do Windows)
