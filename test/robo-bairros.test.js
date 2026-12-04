@@ -35,7 +35,7 @@ test('sem bairro no endereço: robô pergunta; bairro fora da lista é recusado;
   const { cliente } = setup();
   const say = cliente();
   let out = await say('quero 10 coxinhas pra entregar na rua das flores 120, pago no pix');
-  assert.match(out.replies.join('\n'), /Qual é o bairro\? Entregamos em: Centro \(R\$ 5,00\), São Miguel \(R\$ 7,50\)/);
+  assert.match(out.replies.join('\n'), /Em qual bairro\? Entregamos em: Centro \(R\$ 5,00\), São Miguel \(R\$ 7,50\)/);
   out = await say('alegre');
   assert.match(out.replies[0], /Ainda não entregamos nesse bairro/);
   out = await say('centro');
@@ -73,15 +73,15 @@ test('pagamento em frase: "2 e não precisa de troco", "pix", "dinheiro, troco p
     return say(pagamento);
   };
   let out = await caminho('2 e não precisa de troco');
-  assert.match(out.replies[0], /Confira seu pedido[\s\S]*Dinheiro/);
+  assert.match(out.replies[0], /Confere pra mim[\s\S]*Dinheiro/);
   out = await caminho('vou pagar no pix');
-  assert.match(out.replies[0], /Confira seu pedido[\s\S]*Pix/);
+  assert.match(out.replies[0], /Confere pra mim[\s\S]*Pix/);
   out = await caminho('dinheiro, troco pra 50');
   assert.match(out.replies[0], /Troco para R\$ 50,00|troco/i);
   out = await caminho('cartão');
   assert.match(out.replies[0], /No débito ou no crédito?/);
   out = await caminho('2');
-  assert.match(out.replies[0], /Precisa de troco/);
+  assert.match(out.replies[0], /Vai precisar de troco/);
 });
 
 test('pedido no meio da frase: "vou querer 1x100 e vocês tem pastel hoje?"', async () => {
@@ -90,7 +90,7 @@ test('pedido no meio da frase: "vou querer 1x100 e vocês tem pastel hoje?"', as
   await say('lista');
   const out = await say('olha eu to com uma turma grande aqui vou querer 1x100 e voces tem pastel hoje?');
   const text = out.replies.join('\n');
-  assert.match(text, /100x Coxinha - R\$ 350,00/); // ordem trocada corrigida; 100 unidades aceitas
+  assert.match(text, /100x Coxinha · R\$ 350,00/); // ordem trocada corrigida; 100 unidades aceitas
   assert.match(text, /Pastel não tem no cardápio de hoje/); // respondeu o pastel
 });
 
@@ -100,7 +100,7 @@ test('pergunta no meio do pedido responde e lembra o carrinho; frase sem nada vi
   await say('lista');
   await say('10x1');
   let out = await say('quanto tá a coxinha?');
-  assert.match(out.replies[0], /Coxinha: R\$ 3,50[\s\S]*Seu carrinho continua: 10 itens, R\$ 35,00/);
+  assert.match(out.replies[0], /Coxinha sai por R\$ 3,50[\s\S]*Seu pedido continua aqui: 10 itens, R\$ 35,00/);
   out = await say('hmm deixa eu ver aqui');
   assert.match(out.replies[0], /10x1/);
 });
@@ -120,7 +120,7 @@ test('"100x1 e vocês tem pastel hoje?" (sem texto antes)', async () => {
   await say('lista');
   const out = await say('100x1 e voces tem pastel hoje?');
   const text = out.replies.join('\n');
-  assert.match(text, /100x Coxinha - R\$ 350,00/);
+  assert.match(text, /100x Coxinha · R\$ 350,00/);
   assert.match(text, /Pastel não tem no cardápio de hoje/);
 });
 
@@ -130,10 +130,10 @@ test('pergunta no meio do pedido não vira informação do pedido ("qual a taxa 
   await say('lista');
   await say('100x1');
   const out = await say('qual a taxa de entrega para o centro?');
-  assert.match(out.replies[0], /Para o Centro, a taxa de entrega é R\$ 5,00[\s\S]*Seu carrinho continua: 100 itens/);
+  assert.match(out.replies[0], /Para o Centro, a taxa de entrega é R\$ 5,00[\s\S]*Seu pedido continua aqui: 100 itens/);
   // pedido de verdade com "entrega" continua funcionando
   const out2 = await say('pra entregar na rua das flores 120, centro, pago no pix');
-  assert.match(out2.replies.join('\n'), /Confira seu pedido/);
+  assert.match(out2.replies.join('\n'), /Confere pra mim/);
 });
 
 test('"50x4 quero experimentar esse churros" = 50 do item 4 (não 4 churros)', async () => {
@@ -146,7 +146,7 @@ test('"50x4 quero experimentar esse churros" = 50 do item 4 (não 4 churros)', a
   await say('lista');
   await say('100x1');
   const out = await say('50x4 quero experimentar esse churros');
-  assert.match(out.replies.join('\n'), /50x Mini churros recheados - R\$ 125,00/);
+  assert.match(out.replies.join('\n'), /50x Mini churros recheados · R\$ 125,00/);
   // sem a lista aberta também
   const out2 = await cliente()('50x4 quero experimentar esse churros');
   assert.match(out2.replies.join('\n'), /50x Mini churros recheados/);
@@ -160,7 +160,7 @@ test('app reiniciado no meio do pedido: o carrinho continua', async () => {
   // "reinicia": um robô novo lendo o mesmo armazenamento
   const reopened = new BotEngine({ store, now: () => OPEN_TIME });
   const out = await say(reopened, 'carrinho');
-  assert.match(out.replies[0], /100x Coxinha - R\$ 350,00/);
+  assert.match(out.replies[0], /100x Coxinha · R\$ 350,00/);
 });
 
 test('endereço falado vira endereço de comanda', async () => {
@@ -184,9 +184,9 @@ test('no resumo: "3" corrige o endereço e volta ao resumo; endereço novo diret
   const say = cliente();
   for (const m of ['lista', '10x1', 'fechar', '1', 'rua errada 1 centro', '1']) await say(m);
   let out = await say('3');
-  assert.match(out.replies[0], /endereço certo/);
+  assert.match(out.replies[0], /endereço certinho/);
   out = await say('Avenida Francisco Lacerda de Aguiar, 423, centro');
-  assert.match(out.replies[0], /Confira seu pedido[\s\S]*Endereço: Avenida Francisco Lacerda de Aguiar, 423, centro\n[\s\S]*Pagamento: Pix/);
+  assert.match(out.replies[0], /Confere pra mim[\s\S]*Endereço: Avenida Francisco Lacerda de Aguiar, 423, centro\n[\s\S]*Pagamento: Pix/);
   out = await say('rua das flores 120, centro');
   assert.match(out.replies[0], /Endereço: rua das flores 120, centro\n/);
 });
@@ -209,7 +209,7 @@ test('comando com erro de digitação: "frchar", "fexar", "carrnho", "cancelr"',
   await say3('lista');
   await say3('10x1');
   out = await say3('cancelr');
-  assert.match(out.replies[0], /Pedido cancelado/);
+  assert.match(out.replies[0], /cancelei por aqui/);
   // palavra comum não vira comando por engano
   const say4 = cliente();
   await say4('lista');
@@ -222,8 +222,8 @@ test('erro de digitação nas perguntas: "ces acwita cartao?", "tem coxinah?", "
   const items = [{ name: 'Coxinha', price: 3.5 }, { name: 'Mini churros recheados', price: 2.5 }];
   const ask = (t) => answerFaq(t, { store, items, link: null });
   assert.match(ask('ces acwita cartao?'), /Aceitamos: Pix, Cartão de débito/);
-  assert.match(ask('tem coxinah?'), /Tem sim! Coxinha: R\$ 3,50/);
-  assert.match(ask('quanto ta o churos?'), /Mini churros recheados: R\$ 2,50/);
+  assert.match(ask('tem coxinah?'), /Tem sim! Coxinha sai por R\$ 3,50/);
+  assert.match(ask('quanto ta o churos?'), /Mini churros recheados sai por R\$ 2,50/);
   assert.match(ask('qual a taxa de entega?'), /taxa de entrega é R\$ 5,00/);
   assert.match(ask('tem pastel?'), /Pastel não tem/);
 });
@@ -235,7 +235,7 @@ test('conversa de festa é da Sil: o robô avisa, fica quieto 24 h e volta quand
   const say = cliente();
   let out = await say('quero orçamento de festa');
   assert.ok(out.effects.some((e) => e.type === 'festa_lead'));
-  assert.match(out.replies.join('\n'), /A Sil já foi avisada e vai te responder pessoalmente/);
+  assert.match(out.replies.join('\n'), /(A Sil|A loja) já foi avisada e vai te responder pessoalmente/);
   // "escreva delivery" não funcionaria com o robô quieto
   assert.doesNotMatch(out.replies.join('\n'), /é só escrever \*delivery\*/);
   // Pausa de 24 h, não para sempre (lido direto: consultar uma hora vencida apagaria a pausa)
@@ -251,7 +251,7 @@ test('conversa de festa é da Sil: o robô avisa, fica quieto 24 h e volta quand
   store.resumeChat(chatId);
   engine.forgetTopic(chatId);
   out = await say('quanto tá a coxinha?');
-  assert.match(out.replies[0], /Coxinha: R\$ 3,50/);
+  assert.match(out.replies[0], /Coxinha sai por R\$ 3,50/);
 });
 
 test('saudação com a loja fechada avisa logo e mostra o horário', async () => {
@@ -278,4 +278,16 @@ test('sem Pix pelo site, o robô avisa que o pagamento é na entrega', () => {
   const store = { payments: ['Pix', 'Cartão de débito', 'Dinheiro'], payOnDelivery: true, pickup: true };
   const r = answerFaq('aceita cartao?', { store, items: [] });
   assert.match(r, /paga só quando receber \(ou na retirada\): Pix ou cartão na maquininha, ou dinheiro/);
+});
+
+test('preço do jeito do cardápio, nome repetido some e quem atende vem dos Ajustes', () => {
+  const { answerFaq } = require('../src/main/robo/respostas.js');
+  const { cartText } = require('../src/main/robo/format.js');
+  const items = [{ number: 1, name: '100 salgadinhos', price: 70, saleUnit: 'cento' }, { number: 2, name: 'Meia porção de tilápia', price: 35, saleUnit: 'porção' }];
+  assert.match(answerFaq('quanto custa 100 salgadinhos?', { store: {}, items }), /100 salgadinhos sai por R\$\s70,00 o cento/);
+  assert.match(answerFaq('quanto custa a meia porção de tilápia?', { store: {}, items }), /R\$\s35,00 a porção/);
+  assert.doesNotMatch(cartText([{ qty: 1, name: 'Sem Parar', price: 70, notes: 'sem parar' }]), /\(sem parar\)/);
+  assert.match(cartText([{ qty: 1, name: 'Coxinha', price: 3.5, notes: 'bem sequinha' }]), /\(bem sequinha\)/);
+  assert.match(answerFaq('tem gluten?', { store: { ownerName: 'Sil' }, items }).text, /já avisei a Sil/);
+  assert.match(answerFaq('tem gluten?', { store: {}, items }).text, /já avisei a loja/);
 });

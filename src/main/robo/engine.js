@@ -323,10 +323,10 @@ class BotEngine {
     if (msg.type === 'location' && msg.location) {
       text = `Localização: https://maps.google.com/?q=${msg.location.lat},${msg.location.lng}`;
     } else if (msg.type === 'ptt') {
-      out.replies.push('Não consegui ouvir seu áudio. Pode escrever sua mensagem, por favor?');
+      out.replies.push('Ih, não consegui entender esse áudio 🙈 Pode mandar de novo ou escrever, por favor?');
       return out;
     } else if (msg.type === 'image' && !text) {
-      out.replies.push('Recebi sua imagem. Se precisar de algo, escreva por aqui.');
+      out.replies.push('Recebi sua imagem! Se precisar de alguma coisa, é só escrever aqui 😊');
       return out;
     }
     if (!text.trim()) return out;
@@ -414,7 +414,7 @@ class BotEngine {
 O cardápio está aqui, com a ceia por pessoa, os combos, os pratos e o chester. É só escolher o dia e mandar:
 ${natal}
 
-A Sil confirma cada encomenda por aqui, com o valor final. A encomenda fica garantida com 50% de entrada.
+${whoOf(this.store.settings.store).A} confirma cada encomenda por aqui, com o valor final. A encomenda fica garantida com 50% de entrada.
 
 🏷️ Importante: leve suas vasilhas ETIQUETADAS com o seu nome.`);
       return true;
@@ -470,11 +470,11 @@ A Sil confirma cada encomenda por aqui, com o valor final. A encomenda fica gara
     if (text === '1' || hasAny(text, INTENTS.menu)) { this.startOrdering(session, out); return true; }
     if (text === '2' || hasAny(text, INTENTS.hours)) {
       const open = storeOpen(store, this.now());
-      out.replies.push(`${open ? 'Estamos abertos agora.' : 'Estamos fechados agora.'}\n\n${hoursText(store.hours)}`);
+      out.replies.push(`${open ? 'Estamos abertos agora, pode pedir! 😊' : 'Agora estamos fechados, mas já anota o nosso horário:'}\n\n${hoursText(store.hours)}`);
       return true;
     }
     if (text === '3' || hasAny(text, INTENTS.address)) {
-      out.replies.push(store.address ? `Nosso endereço: ${store.address}` : 'Ainda não temos o endereço cadastrado por aqui.');
+      out.replies.push(store.address ? `Estamos aqui: ${store.address} 📍` : 'Ainda não temos o endereço cadastrado por aqui.');
       return true;
     }
     if (text === '5') { this.requestHuman(session, out, { motive: 'Pediu atendente pelo menu' }); return true; }
@@ -495,7 +495,7 @@ A Sil confirma cada encomenda por aqui, com o valor final. A encomenda fica gara
     if (!storeOpen(store, this.now())) {
       // Fechado: avisa logo na saudação (antes o cliente só descobria ao tentar pedir)
       out.replies.push(
-        `${hello} Aqui é o atendimento do ${store.name}.\n\n`
+        `${hello} Que bom ter você por aqui! Aqui é o atendimento do ${store.name} 😊\n\n`
         + (allClosed(store.hours)
           ? '*No momento o delivery está pausado.*\n\n'
           : `*No momento estamos fechados.* Nosso horário:\n${hoursText(store.hours)}\n\n`)
@@ -503,20 +503,20 @@ A Sil confirma cada encomenda por aqui, com o valor final. A encomenda fica gara
         + 'Se precisar, responda com o número:\n'
         + '3. Endereço\n'
         + '4. Acompanhar meu pedido\n'
-        + '5. Falar com atendente',
+        + `5. Falar com ${whoOf(store).a === 'a loja' ? 'atendente' : whoOf(store).a}`,
       );
       return;
     }
     const past = pastOrderText(session.pastOrder);
     out.replies.push(
-      `${hello} Aqui é o atendimento do ${store.name}.\n\n`
+      `${hello} Que bom ter você por aqui! Aqui é o atendimento do ${store.name} 😊\n\n`
       + (past ? `${past}\n\n` : '')
       + (link ? `Faça seu pedido pelo nosso cardápio digital:\n${link}\n\nPara outras coisas, responda com o número:\n` : 'Responda com o número do que precisa:\n')
       + '1. Ver cardápio e fazer pedido\n'
       + '2. Horário de funcionamento\n'
       + '3. Endereço\n'
       + '4. Acompanhar meu pedido\n'
-      + '5. Falar com atendente',
+      + `5. Falar com ${whoOf(store).a === 'a loja' ? 'atendente' : whoOf(store).a}`,
     );
   }
 
@@ -537,7 +537,7 @@ A Sil confirma cada encomenda por aqui, com o valor final. A encomenda fica gara
     const nowMs = this.now().getTime();
     if (nowMs - session.closedNoticeAt > CLOSED_NOTICE_GAP_MS) {
       session.closedNoticeAt = nowMs;
-      out.replies.push(`Estamos fechados no momento e não conseguimos receber pedidos.\n\n${hoursText(store.hours)}`);
+      out.replies.push(`Poxa, agora estamos fechados e não dá para receber pedidos 😕 Mas volta no nosso horário que a gente te atende com carinho:\n\n${hoursText(store.hours)}`);
     }
     return true;
   }
@@ -585,7 +585,7 @@ ${link}`;
   stateOrdering(session, rawText, text, out) {
     if (hasAny(text, ['cancelar', 'desistir']) || typo(text, ['cancelar', 'desistir'])) {
       this.resetOrder(session);
-      out.replies.push('Pedido cancelado. Quando quiser, é só chamar.');
+      out.replies.push('Tudo bem, cancelei por aqui. Quando bater a vontade, é só chamar! 😊');
       return true;
     }
     if (hasAny(text, ['carrinho', 'meu pedido', 'conferir']) || typo(text, ['carrinho', 'conferir'])) {
@@ -594,7 +594,7 @@ ${link}`;
     }
     if (hasAny(text, ['limpar', 'esvaziar'])) {
       session.cart = [];
-      out.replies.push('Carrinho esvaziado.');
+      out.replies.push('Pronto, esvaziei seu pedido. Quando quiser recomeçar, é só me dizer 😊');
       return true;
     }
     if (hasAny(text, ['cardapio', 'menu'])) {
@@ -619,7 +619,7 @@ ${link}`;
     if (faq?.notifySil) out.effects.push({ type: 'question_for_sil', chatId: session.chatId, name: session.name || '', text: rawText.slice(0, 300) });
     if (!picks || picks.length === 0) {
       if (faqText) {
-        out.replies.push(`${faqText}${session.cart.length ? `\n\nSeu carrinho continua: ${cartTotalText(session.cart)}. Mande mais itens ou *fechar*.` : ''}`);
+        out.replies.push(`${faqText}${session.cart.length ? `\n\nSeu pedido continua aqui: ${cartTotalText(session.cart)}. Quer mais alguma coisa? Se estiver tudo certo, é só dizer *fechar* 😉` : ''}`);
         return true;
       }
       return false;
@@ -706,13 +706,13 @@ ${link}`;
     session.summaryShown = false;
 
     if (this.needsNeighborhood(session)) {
-      out.replies.push(`Anotado!\n\n${cartText(session.cart)}`);
+      out.replies.push(`Anotei! 📝\n\n${cartText(session.cart)}\n\nQuer mais alguma coisa? Se estiver tudo certo, é só dizer *fechar* 😉`);
       this.askNeighborhood(session, out, { freeFlow: true });
     } else if (this.readyToPlace(session)) {
       session.summaryShown = true;
       out.replies.push(this.summaryText(session));
     } else {
-      out.replies.push(`Anotado!\n\n${cartText(session.cart)}\n\nAgora me diz: ${nextQuestion(session)}`);
+      out.replies.push(`Anotei! 📝\n\n${cartText(session.cart)}\n\nAgora me conta: ${nextQuestion(session)}`);
     }
     return true;
   }
@@ -765,7 +765,7 @@ ${link}`;
   askNeighborhood(session, out, { freeFlow = false } = {}) {
     session.state = 'neighborhood';
     session.freeFlow = freeFlow;
-    out.replies.push(`Qual é o bairro? ${this.neighborhoodsHint()}`);
+    out.replies.push(`Em qual bairro? ${this.neighborhoodsHint()}`);
   }
 
   stateNeighborhood(session, rawText, text, out) {
@@ -809,7 +809,7 @@ ${link}`;
   /** Resumo calculado pelo sistema (valores certos), para a IA não precisar somar. */
   summaryText(session) {
     const fee = this.feeOf(session);
-    return `Confira seu pedido:\n\n${orderSummary({ ...session, fee })}\n\nPosso enviar? Responda *sim* para confirmar.`;
+    return `Confere pra mim se está tudo certinho:\n\n${orderSummary({ ...session, fee })}\n\nPosso mandar para a cozinha? Responde *sim* para confirmar 😊`;
   }
 
   /** Valores que podem aparecer numa resposta: preços, linhas, subtotal, taxa e total do carrinho. */
@@ -836,12 +836,12 @@ ${link}`;
   beginCheckout(session, out) {
     const store = this.store.settings.store;
     if (session.cart.length === 0) {
-      out.replies.push('Seu carrinho está vazio. Envie o número de um item do cardápio.');
+      out.replies.push('Seu pedido ainda está vazio. Me diz o que você quer que eu anoto 😊');
       return;
     }
     const subtotal = cartTotal(session.cart);
     if (subtotal < store.minOrder) {
-      out.replies.push(`O pedido mínimo é ${money(store.minOrder)} e seu carrinho está em ${money(subtotal)}. Adicione mais itens.`);
+      out.replies.push(`O pedido mínimo é ${money(store.minOrder)} e o seu está em ${money(subtotal)}. Que tal mais uma coisinha? 😋`);
       return;
     }
     if (store.delivery && store.pickup) {
@@ -872,14 +872,14 @@ ${link}`;
       return true;
     }
     if (hasAny(text, ['cancelar'])) return this.cancel(session, out);
-    out.replies.push('Responda *1* para entrega ou *2* para retirada.');
+    out.replies.push('É só responder *1* para entrega ou *2* para retirar na loja 😊');
     return true;
   }
 
   stateAddress(session, rawText, text, out) {
     if (text === 'cancelar') return this.cancel(session, out);
     if (rawText.trim().length < 8) {
-      out.replies.push('Preciso do endereço completo: rua, número e bairro.');
+      out.replies.push('Faltou um pedacinho do endereço: me manda rua, número e bairro, por favor 🙏');
       return true;
     }
     this.setAddress(session, rawText);
@@ -901,7 +901,7 @@ ${link}`;
     session.state = 'payment';
     const onDelivery = this.store.settings.store.payOnDelivery
       ? ` Você paga só quando receber${session.mode === 'pickup' ? ', na retirada' : ''} (Pix e cartão na maquininha).` : '';
-    out.replies.push(`Qual a forma de pagamento?${onDelivery}\n${payments.map((p, i) => `${i + 1}. ${p}`).join('\n')}`);
+    out.replies.push(`Como vai ser o pagamento?${onDelivery}\n${payments.map((p, i) => `${i + 1}. ${p}`).join('\n')}`);
   }
 
   setPayment(session, method) {
@@ -924,7 +924,7 @@ ${link}`;
     }
     const chosen = pickPayment(text, payments) || this.setPayment(session, text);
     if (!chosen) {
-      out.replies.push(`Não reconheci essa forma de pagamento. Responda com o número:\n${payments.map((p, i) => `${i + 1}. ${p}`).join('\n')}`);
+      out.replies.push(`Não entendi a forma de pagamento 🤔 Responde com o número, por favor:\n${payments.map((p, i) => `${i + 1}. ${p}`).join('\n')}`);
       return true;
     }
     session.payment = chosen;
@@ -942,7 +942,7 @@ ${link}`;
         return true;
       }
       session.state = 'change';
-      out.replies.push('Precisa de troco? Informe para quanto (ex.: *50*) ou responda *não*.');
+      out.replies.push('Vai precisar de troco? Se sim, me diz para quanto (ex.: *50*); se não, responde *não* 😊');
       return true;
     }
     this.askConfirm(session, out);
@@ -960,7 +960,7 @@ ${link}`;
   askConfirm(session, out) {
     session.state = 'confirm';
     const fee = this.feeOf(session);
-    out.replies.push(`Confira seu pedido:\n\n${orderSummary({ ...session, fee })}\n\n${confirmHint(session)}`);
+    out.replies.push(`Confere pra mim se está tudo certinho:\n\n${orderSummary({ ...session, fee })}\n\n${confirmHint(session)}`);
   }
 
   async stateConfirm(session, text, out) {
@@ -969,7 +969,7 @@ ${link}`;
       if (text === '3' || hasAny(text, ['corrigir', 'endereco errado', 'mudar o endereco', 'trocar o endereco', 'outro endereco'])) {
         session.state = 'address';
         session.fixingAddress = true;
-        out.replies.push('Pode mandar o endereço certo: rua, número, bairro e complemento.');
+        out.replies.push('Sem problema! Me manda o endereço certinho: rua, número, bairro e um ponto de referência.');
         return true;
       }
       if (looksLikeAddress(text)) {
@@ -990,7 +990,7 @@ ${link}`;
 
   cancel(session, out) {
     this.resetOrder(session);
-    out.replies.push('Pedido cancelado. Quando quiser, é só chamar.');
+    out.replies.push('Tudo bem, cancelei por aqui. Quando bater a vontade, é só chamar! 😊');
     return true;
   }
 
@@ -1088,7 +1088,7 @@ ${link}`;
       }
     } else {
       out.replies.push(
-        'Sobre festas e buffet, a Sil responde pessoalmente. Já deixei seu recado para ela e, se quiser adiantar, '
+        `Sobre festas e buffet, quem responde pessoalmente é ${whoOf(this.store.settings.store).a}. Já deixei seu recado e, se quiser adiantar, `
         + 'conte a data, o número de convidados e o que pensou para a festa.',
       );
       // A Sil assume: o robô fica quieto nesta conversa (decisão de 18/11/2026)
@@ -1125,10 +1125,10 @@ ${link}`;
       out.replies.push(
         'Que bom que você pensou na gente pra sua festa! 🎉\n\n'
         + (link ? `Para pedir o orçamento, preencha aqui (leva 2 minutinhos):\n${link}\n\n` : '')
-        + 'A Sil já foi avisada e vai te responder pessoalmente por aqui. Se quiser adiantar, mande a data, o número de convidados e a cidade.',
+        + `${whoOf(this.store.settings.store).A} já foi avisada e vai te responder pessoalmente por aqui. Se quiser adiantar, mande a data, o número de convidados e a cidade.`,
       );
     } else {
-      out.replies.push('Anotado! A Sil vai ver e te responde por aqui.');
+      out.replies.push(`Anotei! ${whoOf(this.store.settings.store).A} vai ver e te responde por aqui 😊`);
     }
     out.effects.push({ type: 'festa_lead', chatId: session.chatId, name: session.name || '', text: rawText.slice(0, 300), first });
     // A Sil assume: o robô fica quieto nesta conversa (decisão de 18/11/2026)
@@ -1273,6 +1273,12 @@ function orderStatusText(order, store, link, now = Date.now()) {
  * teste (Ajustes → Robô), para testar com o próprio celular sem ligar para os clientes.
  * Compara os 8 últimos dígitos (com ou sem 55, DDD e o 9 da frente).
  */
+/** "a Sil" / "A Sil" com o nome de quem atende (Ajustes → Buffet); sem nome, "a loja". */
+function whoOf(store) {
+  const owner = String(store?.ownerName || '').trim();
+  return { a: owner ? `a ${owner}` : 'a loja', A: owner ? `A ${owner}` : 'A loja' };
+}
+
 function robotAnswers(bot, msg) {
   if (bot?.status === 'active') return true;
   const tails = String(bot?.testNumbers || '').split(/[\n,;]+/).map((n) => n.replace(/\D/g, '')).filter((n) => n.length >= 8).map((n) => n.slice(-8));

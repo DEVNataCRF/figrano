@@ -384,6 +384,8 @@ class Platform {
     return {
       ...local,
       name: menu.companyName || local.name,
+      // Quem atende ("a Sil"), de Ajustes → Buffet; sem nome, o robô fala "a loja"
+      ownerName: menu.ownerName || local.ownerName || '',
       address: c.pickupAddress || local.address,
       phone: menu.whatsappPhone || local.phone,
       hours: c.enabled ? c.hours : Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((d) => [d, { closed: true, open: '00:00', close: '00:00' }])),
@@ -417,6 +419,8 @@ class Platform {
           name: item.name,
           description: item.description || '',
           price: item.price,
+          // "cento", "porção", "unidade"...: o robô diz o preço do jeito do cardápio
+          saleUnit: item.saleUnit || '',
           available: item.soldOut !== true,
         });
       }

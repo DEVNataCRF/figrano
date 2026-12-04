@@ -73,7 +73,7 @@ test('pedido completo com entrega e troco cria o pedido', async () => {
   const { say, store } = setup();
   await say('1');
   let out = await say('2x1, 3');
-  assert.match(out.replies[0], /2x Calabresa - R\$ 80,00/);
+  assert.match(out.replies[0], /2x Calabresa · R\$ 80,00/);
   assert.match(out.replies[0], /Subtotal: R\$ 86,00/);
 
   out = await say('fechar');
@@ -81,7 +81,7 @@ test('pedido completo com entrega e troco cria o pedido', async () => {
   out = await say('1');
   assert.match(out.replies[0], /endereço/i);
   out = await say('Rua das Flores, 123, Centro');
-  assert.match(out.replies[0], /forma de pagamento/i);
+  assert.match(out.replies[0], /Como vai ser o pagamento/);
   out = await say('3'); // Dinheiro
   assert.match(out.replies[0], /troco/i);
   out = await say('100');
@@ -109,7 +109,7 @@ test('retirada não cobra taxa nem pede endereço', async () => {
   await say('2');
   await say('fechar');
   let out = await say('retirada');
-  assert.match(out.replies[0], /forma de pagamento/i);
+  assert.match(out.replies[0], /Como vai ser o pagamento/);
   out = await say('pix');
   assert.match(out.replies[0], /Retirada na loja/);
   await say('sim');
@@ -138,7 +138,7 @@ test('pedido mínimo bloqueia o fechamento', async () => {
 test('loja fechada avisa uma vez e não abre pedido', async () => {
   const { say, store } = setup({ now: CLOSED_TIME });
   let out = await say('cardapio');
-  assert.match(out.replies[0], /Estamos fechados/);
+  assert.match(out.replies[0], /agora estamos fechados/);
   out = await say('pedido');
   assert.equal(out.replies.length, 0, 'não repete o aviso logo em seguida');
   assert.equal(store.orders.length, 0);
@@ -150,7 +150,7 @@ test('cancelar no meio zera o pedido', async () => {
   await say('1');
   await say('fechar');
   const out = await say('cancelar');
-  assert.match(out.replies[0], /cancelado/);
+  assert.match(out.replies[0], /cancelei por aqui/);
   assert.equal(engine.session(CHAT).state, 'idle');
   assert.equal(engine.session(CHAT).cart.length, 0);
 });
@@ -212,7 +212,7 @@ test('pausa expira sozinha', () => {
 test('áudio recebe pedido para escrever', async () => {
   const { say } = setup();
   const out = await say('', { type: 'ptt' });
-  assert.match(out.replies[0], /Não consegui ouvir seu áudio/);
+  assert.match(out.replies[0], /não consegui entender esse áudio/);
 });
 
 test('localização vira endereço na etapa de entrega', async () => {

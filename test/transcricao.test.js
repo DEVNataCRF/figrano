@@ -44,7 +44,7 @@ test('áudio transcrito: robô responde direto, como texto; sem transcrição pe
   const engine = new BotEngine({ store, now: () => new Date(2026, 10, 18, 20, 0) });
   const heard = await engine.handle({ chatId: 'a@c.us', type: 'chat', text: 'quanto tá a coxinha?', fromAudio: true });
   assert.equal(heard.replies.length, 1);
-  assert.match(heard.replies[0], /^Coxinha: R\$ 3,50/);
+  assert.match(heard.replies[0], /^Coxinha sai por R\$ 3,50/);
   const failed = await engine.handle({ chatId: 'b@c.us', type: 'ptt', text: '' });
-  assert.match(failed.replies[0], /Não consegui ouvir seu áudio/);
+  assert.match(failed.replies[0], /não consegui entender esse áudio/);
 });

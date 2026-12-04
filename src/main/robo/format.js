@@ -84,11 +84,13 @@ function cartTotal(cart) {
 function cartText(cart) {
   if (cart.length === 0) return 'Seu carrinho está vazio.';
   const lines = cart.map((line) => {
-    const note = line.notes ? ` (${line.notes})` : '';
+    // Observação que só repete o nome do item ("Sem Parar (sem parar)") não aparece
+    const plainOf = (v) => String(v || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    const note = line.notes && !plainOf(line.name).includes(plainOf(line.notes)) ? ` (${line.notes})` : '';
     const extras = (line.options || []).length ? ` + ${line.options.map((o) => `${o.quantity}x ${o.name}`).join(', ')}` : '';
-    return `${line.qty}x ${line.name}${extras}${note} - ${money(line.qty * line.price)}`;
+    return `${line.qty}x ${line.name}${extras}${note} · ${money(line.qty * line.price)}`;
   });
-  lines.push(`Subtotal: ${money(cartTotal(cart))}`);
+  lines.push(`*Subtotal: ${money(cartTotal(cart))}*`);
   return lines.join('\n');
 }
 

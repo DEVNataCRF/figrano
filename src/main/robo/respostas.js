@@ -105,6 +105,14 @@ O cardápio completo está aqui: ${link}` : '';
  * @param {string} rawText mensagem do cliente
  * @param {{store: object, items: Array<{name:string, price:number}>, link: string|null, hasActiveOrder?: boolean}} ctx
  */
+/** "R$ 70,00 o cento", "R$ 45,00 a porção": do jeito que o cardápio vende (sem unidade, só o preço). */
+function priceOf(item) {
+  const unit = String(item.saleUnit || '').trim().toLowerCase();
+  if (!unit) return money(item.price);
+  const feminine = /(ção|ão de|dade|caixa|bandeja|porção|lata|garrafa|dúzia)$/.test(unit) || /^(porção|unidade|caixa|bandeja|lata|garrafa|dúzia)/.test(unit);
+  return `${money(item.price)} ${feminine ? 'a' : 'o'} ${unit}`;
+}
+
 function answerFaq(rawText, { store, items, link, hasActiveOrder = false }) {
   const text = fixTypos(norm(rawText));
   if (!text) return null;
@@ -113,7 +121,7 @@ function answerFaq(rawText, { store, items, link, hasActiveOrder = false }) {
 
   // Alergia e restrição alimentar: o cardápio não tem ingredientes, quem responde é a Sil
   if (DIETARY.test(text)) {
-    return { text: 'Sobre ingredientes, alergia e restrição alimentar, prefiro não arriscar: já avisei a Sil e ela te responde certinho por aqui.', notifySil: true };
+    return { text: `Sobre ingredientes, alergia e restrição alimentar, prefiro não arriscar: já avisei ${store.ownerName ? `a ${store.ownerName}` : 'a loja'}, que te responde certinho por aqui.`, notifySil: true };
   }
 
   // Promoção: sem promoção cadastrada, diz com franqueza e lembra do brinde do pedido 100, 200...
@@ -157,7 +165,7 @@ function answerFaq(rawText, { store, items, link, hasActiveOrder = false }) {
     const span = (r) => (r.max > r.min ? `${r.min} a ${r.max}` : `${r.min}`);
     if (d?.min > 0) {
       const parts = [store.delivery !== false && `a entrega leva de ${span(d)} minutos`, store.pickup && p?.min > 0 && `a retirada fica pronta em ${span(p)} minutos`].filter(Boolean);
-      if (parts.length) return `Depois que a loja confirma o pedido, ${parts.join(' e ')}.${pedirAqui}`;
+      if (parts.length) return `Depois que ${store.ownerName ? `a ${store.ownerName}` : 'a loja'} confirma o pedido, ${parts.join(' e ')}. Tudo feitinho na hora! 😊${pedirAqui}`;
     }
     return min > 0
       ? `Fica pronto em cerca de ${min} minutos depois que a loja confirma o pedido. A entrega depende do bairro.${pedirAqui}`
@@ -186,13 +194,13 @@ function answerFaq(rawText, { store, items, link, hasActiveOrder = false }) {
 
   // Preço de um item ("quanto custa a coxinha?")
   if (has(text, PRICE)) {
-    if (item) return `${item.name}: ${money(item.price)} a unidade.${pedirAqui}`;
+    if (item) return `${item.name} sai por ${priceOf(item)} 😋${pedirAqui}`;
     return `Os preços de tudo estão no nosso cardápio digital.${pedirAqui || ' Digite *cardápio* que eu te mando o link.'}`;
   }
 
   // "Tem coxinha?" / "vocês fazem pastel?"
   if (HAS.test(text) && text.split(' ').length <= 8) {
-    if (item) return `Tem sim! ${item.name}: ${money(item.price)} a unidade.${pedirAqui}`;
+    if (item) return `Tem sim! ${item.name} sai por ${priceOf(item)} 😋${pedirAqui}`;
     const what = text.replace(HAS, '').trim();
     if (what && what.split(' ').length <= 3 && !NOT_FOOD.test(what) && !/^(hoje|agora|ai|aberto)/.test(what)) {
       // Nome como o cliente escreveu (com acento), sem "hoje/agora": "Pastel não tem no cardápio de hoje."

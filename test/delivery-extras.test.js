@@ -25,7 +25,7 @@ function setup() {
 test('exceções: bairro fora da lista paga a taxa única; Horto paga R$ 4', async () => {
   const { say } = setup();
   let out = await say('quero 10 coxinhas pra entregar na rua das flores 120, pago no pix');
-  assert.match(out.replies.join('\n'), /Qual é o bairro\? A taxa é R\$ 2,00, exceto: Horto \(R\$ 4,00\)/);
+  assert.match(out.replies.join('\n'), /Em qual bairro\? A taxa é R\$ 2,00, exceto: Horto \(R\$ 4,00\)/);
   out = await say('Centro');
   assert.match(out.replies.join('\n'), /Entrega: R\$ 2,00[\s\S]*Total: R\$ 37,00/);
 });
