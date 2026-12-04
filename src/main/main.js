@@ -18,6 +18,15 @@ const { giftQuestion } = require('./robo/brinde');
 const { SerialQueue, SendQueue } = require('./queues');
 const { WhatsApp } = require('./whatsapp');
 const { iconPng, alertDotPng } = require('./icon');
+/** Ícone da loja (src/main/marca-loja.png, o "Si" amarelo da Sil); sem o arquivo, o "F" desenhado. */
+const MARCA_LOJA = path.join(__dirname, 'marca-loja.png');
+function appIcon(size) {
+  try {
+    const img = nativeImage.createFromPath(MARCA_LOJA);
+    if (!img.isEmpty()) return img.resize({ width: size, height: size, quality: 'best' });
+  } catch { /* usa o desenho */ }
+  return nativeImage.createFromBuffer(iconPng(size));
+}
 const QRCode = require('qrcode');
 const { renderReceipt, customerKind, KINDS, paperOf, pageHeightMicrons } = require('./comanda');
 const { DOTS_PER_MM, rasterFromBgra, isThermalPrinter, sendRaw } = require('./escpos');
@@ -207,7 +216,7 @@ function notify(title, body, target) {
   // Com a Sil em outra janela, o ícone pisca na barra de tarefas até ela voltar ao app
   if (win && !win.isDestroyed() && !win.isFocused()) win.flashFrame(true);
   if (SMOKE || !Notification.isSupported()) return;
-  const notification = new Notification({ title, body, icon: nativeImage.createFromBuffer(iconPng(128)) });
+  const notification = new Notification({ title, body, icon: appIcon(128) });
   notification.on('click', () => {
     showWindow();
     if (target) win?.webContents.send('navigate', target);
@@ -303,7 +312,7 @@ function onWhatsappMessage(msg) {
     }
   }
 
-  // Mensagem de voz: transcreve no próprio PC (serviço local) e o robô trata como texto.
+  // Mensagem de voz: transcreve pela API (Whisper na Cloudflare) e o robô trata como texto.
   // Sem o serviço, segue como áudio e o robô pede para escrever.
   if (msg.type === 'ptt' || msg.type === 'audio') {
     receiveQueue.push(async () => {
@@ -318,7 +327,9 @@ function onWhatsappMessage(msg) {
           items: names,
         });
         if (TEST_LOG && media?.base64) saveTestAudio(msg.id, media.base64);
-        heard = await diag.medir('transcricao', () => transcribeAudio({ base64: media?.base64, url: store.settings.platform.transcribeUrl, hint }));
+        // Pela API (Whisper na Cloudflare); o serviço local antigo fica só de reserva
+        heard = await diag.medir('transcricao', async () => (platform ? await platform.transcribe(media?.base64, hint) : null)
+          || transcribeAudio({ base64: media?.base64, url: store.settings.platform.transcribeUrl, hint }));
         if (heard) heard.text = fixAudioText(heard.text, names);
         if (TEST_LOG) console.log(`[teste] áudio transcrito em ${heard?.seconds ?? '-'}s: ${heard?.text ?? '(nada)'}`);
       } catch (error) {
@@ -923,7 +934,7 @@ function createWindow() {
     minHeight: 620,
     show: false,
     title: 'Sabores da Sil',
-    icon: nativeImage.createFromBuffer(iconPng(256)),
+    icon: appIcon(256),
     backgroundColor: '#FFF8EC',
     titleBarStyle: 'hidden',
     titleBarOverlay: { color: TOP_BAR_COLOR, symbolColor: '#2B1608', height: TOP_BAR_HEIGHT },
@@ -959,7 +970,7 @@ function createWindow() {
 }
 
 function createTray() {
-  tray = new Tray(nativeImage.createFromBuffer(iconPng(32)));
+  tray = new Tray(appIcon(32));
   tray.setToolTip('Figrano');
   refreshTrayMenu();
   tray.on('click', showWindow);
@@ -1001,7 +1012,8 @@ function startHealthChecks() {
   const check = async () => {
     const url = String(store.settings.platform.transcribeUrl || '').replace(/\/+$/, '');
     let transcricao = 'desligada';
-    if (url) {
+    if (platform) transcricao = 'ok (pela API)';
+    else if (url) {
       try {
         const res = await fetch(`${url}/saude`, { signal: AbortSignal.timeout(4000) });
         transcricao = res.ok ? 'ok' : `erro ${res.status}`;

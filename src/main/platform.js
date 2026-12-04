@@ -471,6 +471,21 @@ class Platform {
    * Último pedido ENTREGUE do cliente (qualquer dia dos últimos 180), para a saudação lembrar
    * "da última vez você pediu…". Guarda por 30 min; sem conexão, simplesmente não lembra.
    */
+  /**
+   * Mensagem de voz → texto pela API (Whisper na Cloudflare). O áudio não fica guardado.
+   * Sem conexão ou áudio grande demais (mais de ~8 min): null, e o robô pede para escrever.
+   */
+  async transcribe(base64, hint = '') {
+    if (!base64 || base64.length > 930000) return null;
+    try {
+      const data = await this.request('POST', '/delivery/transcribe', { audio: base64, hint: String(hint).slice(0, 600) }, { timeoutMs: 40000 });
+      const text = String(data?.text || '').trim();
+      return text ? { text, seconds: Number(data.seconds) || 0 } : null;
+    } catch {
+      return null;
+    }
+  }
+
   async pastOrderOf(phone) {
     const digits = String(phone || '').replace(/\D/g, '');
     if (digits.length < 10) return null;

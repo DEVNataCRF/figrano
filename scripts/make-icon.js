@@ -7,5 +7,7 @@ const { iconPng } = require('../src/main/icon');
 
 const dir = path.join(__dirname, '..', 'build');
 fs.mkdirSync(dir, { recursive: true });
-fs.writeFileSync(path.join(dir, 'icon.png'), iconPng(512));
+const marca = path.join(__dirname, '..', 'src', 'main', 'marca-loja.png');
+if (fs.existsSync(marca)) fs.copyFileSync(marca, path.join(dir, 'icon.png'));
+else fs.writeFileSync(path.join(dir, 'icon.png'), iconPng(512));
 console.log('build/icon.png gerado');
