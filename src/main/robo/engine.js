@@ -511,7 +511,7 @@ A Sil confirma cada encomenda por aqui, com o valor final. A encomenda fica gara
     out.replies.push(
       `${hello} Aqui é o atendimento do ${store.name}.\n\n`
       + (past ? `${past}\n\n` : '')
-      + (link ? `O jeito mais rápido de pedir é pelo nosso cardápio digital:\n${link}\n\nOu responda com o número:\n` : 'Responda com o número do que precisa:\n')
+      + (link ? `Faça seu pedido pelo nosso cardápio digital:\n${link}\n\nPara outras coisas, responda com o número:\n` : 'Responda com o número do que precisa:\n')
       + '1. Ver cardápio e fazer pedido\n'
       + '2. Horário de funcionamento\n'
       + '3. Endereço\n'
@@ -546,10 +546,9 @@ A Sil confirma cada encomenda por aqui, com o valor final. A encomenda fica gara
   onlineMenuText(session) {
     const link = this.onlineLink(session.chatId);
     if (!link) return null;
+    // O pedido é sempre pelo site; pela conversa só se o cliente insistir ("lista" ou pedido escrito)
     return `Veja o cardápio e faça seu pedido por aqui:
-${link}
-
-Se preferir pedir por esta conversa, digite *lista*.`;
+${link}`;
   }
 
   /**

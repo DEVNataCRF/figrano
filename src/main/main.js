@@ -729,7 +729,7 @@ const api = {
     menuSentAt.set(chatId, Date.now());
     const link = platform.linkFor(chatId);
     const text = link
-      ? `Veja o cardápio e faça seu pedido por aqui:\n${link}\n\nSe preferir, pode pedir por esta conversa mesmo.`
+      ? `Veja o cardápio e faça seu pedido por aqui:\n${link}`
       : menuText(botStore.numberedItems());
     const result = await sendToChat(chatId, [text], { respectsPause: false });
     if (result.failed) {
