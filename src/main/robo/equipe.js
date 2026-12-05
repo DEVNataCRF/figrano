@@ -32,7 +32,8 @@ function numberKeys(list) {
 
 /**
  * Lê o comando. Devolve { action: 'out' | 'done', numbers: [1, 2] } ou null.
- * "saiu/saíram/saindo/foi/rota" = saiu para entrega (ou pronto, se for retirada);
+ * "saiu/saíram/saindo/sair/foi/rota/a caminho" = saiu para entrega (ou pronto, se for retirada);
+ * "acabou de sair" também (o "acabou" aqui não é item esgotado);
  * "entregue/entreguei/entregou" = entregue.
  */
 function parseStaffCommand(text) {
@@ -40,7 +41,7 @@ function parseStaffCommand(text) {
   if (!t.trim()) return null;
   let action = null;
   if (/ (entregue|entregues|entreguei|entregou|entregamos|finalizado|finalizei|concluido) /.test(t)) action = 'done';
-  else if (/ (saiu|sairam|saindo|sai|foi|foram|rota|despachado|despachei|pronto|prontos|pronta) /.test(t)) action = 'out';
+  else if (/ (saiu|sairam|saindo|sai|sair|foi|foram|rota|caminho|despachado|despachei|pronto|prontos|pronta) /.test(t)) action = 'out';
   if (!action) return null;
   const numbers = [];
   for (const word of t.trim().split(' ')) {
@@ -114,12 +115,14 @@ const OWNER_HELP = HELP.replace('Pode mandar', 'Para o cardápio:\n• *acabou a
  */
 function createStaffCommands({ orders, setStatus, activeCouriers = () => [], menuItems = () => [], setSoldOut = null }) {
   return async function handle({ text, courier, owner = false }) {
-    // Só a Sil mexe no cardápio (entregador não esgota item)
-    if (owner && setSoldOut) {
+    // Comando de pedido vem primeiro: "o pedido 8 acabou de sair" tem "acabou", mas não é item
+    // esgotado. Só a Sil mexe no cardápio (entregador não esgota item).
+    const orderCmd = parseStaffCommand(text);
+    if (owner && setSoldOut && !orderCmd) {
       const stock = parseStockCommand(text, menuItems() || []);
       if (stock) return applyStock(stock, setSoldOut);
     }
-    const cmd = parseStaffCommand(text);
+    const cmd = orderCmd;
     if (!cmd) return owner ? OWNER_HELP : HELP;
     const lines = [];
     for (const number of cmd.numbers) {

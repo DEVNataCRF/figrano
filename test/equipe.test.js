@@ -72,3 +72,25 @@ test('a Sil esgota e devolve item do cardápio pelo WhatsApp; entregador não', 
   reply = await handle({ text: 'acabou a batata frita', owner: false });
   assert.equal(calls.length, 4);
 });
+
+test('"acabou de sair" é saída de pedido, não item esgotado (áudio real da Sil, 05/12)', async () => {
+  assert.deepEqual(parseStaffCommand('O pedido 8, 9, 10 e 11 acabou de sair.'), { action: 'out', numbers: [8, 9, 10, 11] });
+  assert.deepEqual(parseStaffCommand('pedido oito vai sair agora'), { action: 'out', numbers: [8] });
+  assert.deepEqual(parseStaffCommand('o 12 está a caminho'), { action: 'out', numbers: [12] });
+  const calls = [];
+  const orders = [8, 9, 10, 11].map((n) => ({ id: `p${n}`, number: n, status: 'PREPARING', mode: 'DELIVERY' }));
+  const handle = createStaffCommands({
+    orders: () => orders,
+    setStatus: async (...args) => { calls.push(args); },
+    menuItems: () => [{ id: 'b', name: 'Batata frita' }],
+    setSoldOut: async () => { throw new Error('não devia esgotar nada'); },
+  });
+  const reply = await handle({ text: 'O pedido 8, 9, 10 e 11 acabou de sair.', owner: true });
+  assert.deepEqual(calls.map((c) => [c[0], c[1]]), [['p8', 'OUT_FOR_DELIVERY'], ['p9', 'OUT_FOR_DELIVERY'], ['p10', 'OUT_FOR_DELIVERY'], ['p11', 'OUT_FOR_DELIVERY']]);
+  assert.match(reply, /#8 saiu para entrega[\s\S]*#11 saiu para entrega/);
+  // "acabou a batata" continua esgotando
+  const calls2 = [];
+  const h2 = createStaffCommands({ orders: () => [], setStatus: async () => {}, menuItems: () => [{ id: 'b', name: 'Batata frita' }], setSoldOut: async (id, v) => { calls2.push([id, v]); } });
+  await h2({ text: 'acabou a batata frita', owner: true });
+  assert.deepEqual(calls2, [['b', true]]);
+});
