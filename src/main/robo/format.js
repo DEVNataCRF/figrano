@@ -134,7 +134,7 @@ function statusNotification(order, storeName) {
   const number = `#${order.number}`;
   switch (order.status) {
     case 'preparing':
-      return `Pedido ${number} confirmado e já em preparo. Obrigado por pedir no ${storeName}!`;
+      return `Pedido ${number} confirmado e já em preparo. Obrigada por pedir no ${storeName}!`;
     case 'out':
       return `Seu pedido ${number} saiu para entrega.`;
     case 'ready':

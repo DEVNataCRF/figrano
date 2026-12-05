@@ -26,14 +26,14 @@ test('todos os avisos no mesmo padrão: cumprimento com o nome, blocos com emoji
   const saiu = statusAviso({ ...pedido, status: 'out' }, ctx);
   assert.match(saiu, /^Olá, Ana Paula! 🛵\n\nSeu pedido #12 saiu para entrega/);
   assert.match(saiu, /💰 Total: R\$ 30,00\n💳 Pagamento: Dinheiro \(troco para R\$ 50,00\)\n📍 Entrega: Rua A, 10 — Centro/);
-  assert.match(saiu, /Sabores da Sil\nObrigado! ❤️$/);
+  assert.match(saiu, /Sabores da Sil\nObrigada! ❤️$/);
   const pronto = statusAviso({ ...pedido, mode: 'pickup', status: 'ready' }, ctx);
   assert.match(pronto, /^Olá, Ana Paula! 🛍️[\s\S]*🏪 Retirada: Rua da Sil, 10[\s\S]*Te esperamos!/);
-  assert.match(statusAviso({ ...pedido, status: 'done' }, ctx), /^Olá, Ana Paula! 🎉\n\nPedido #12 entregue\.\nObrigado por pedir no Sabores da Sil! ❤️$/);
+  assert.match(statusAviso({ ...pedido, status: 'done' }, ctx), /^Olá, Ana Paula! 🎉\n\nPedido #12 entregue\.\nObrigada por pedir no Sabores da Sil! ❤️$/);
   assert.match(statusAviso({ ...pedido, mode: 'pickup', status: 'done' }, ctx), /Pedido #12 retirado\./);
   const cancelado = statusAviso({ ...pedido, status: 'canceled' }, ctx);
   assert.match(cancelado, /^Olá, Ana Paula!\n\nSeu pedido #12 foi cancelado\./);
-  assert.doesNotMatch(cancelado, /Obrigado/);
+  assert.doesNotMatch(cancelado, /Obrigada/);
   assert.match(receivedMessage(pedido, ctx), /^Olá, Ana Paula! 👋\n\nRecebemos seu pedido #12 pelo site\. 📝[\s\S]*Assim que a loja confirmar/);
   assert.match(awaitingPixMessage(pedido, ctx), /🧾[\s\S]*mande aqui o comprovante do Pix/);
   assert.match(pixConfirmedMessage(pedido, ctx), /^Olá, Ana Paula! ✅\n\nComprovante conferido! Seu pedido #12 está confirmado\.[\s\S]*Pix \(pago ✅\)/);
@@ -104,7 +104,7 @@ test('pedido confirmado: modelo com itens, taxa, total, pagamento e onde entrega
     'Sabores da Sil',
     'Avisamos por aqui quando sair para entrega.',
     `Acompanhe aqui: ${LINK}`,
-    'Obrigado! ❤️',
+    'Obrigada! ❤️',
   ]) assert.ok(text.split('\n').includes(line), `faltou: ${line}`);
 });
 

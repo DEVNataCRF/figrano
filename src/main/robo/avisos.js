@@ -37,7 +37,7 @@ function closing({ storeName, link, thanks = true }) {
     ...(link ? ['', `Acompanhe aqui: ${link}`] : []),
     ...(storeName || thanks ? [''] : []),
     ...(storeName ? [storeName] : []),
-    ...(thanks ? ['Obrigado! ❤️'] : []),
+    ...(thanks ? ['Obrigada! ❤️'] : []),
   ];
 }
 
@@ -72,7 +72,7 @@ function confirmedMessage(order, { storeName, link, pickupAddress }) {
     pickup ? 'Avisamos por aqui quando estiver pronto para retirar.' : 'Avisamos por aqui quando sair para entrega.',
     ...(link ? ['', `Acompanhe aqui: ${link}`] : []),
     '',
-    'Obrigado! ❤️',
+    'Obrigada! ❤️',
   ].join('\n');
 }
 
@@ -167,7 +167,7 @@ function statusAviso(order, { storeName, link, pickupAddress = '' }) {
         greeting(order, '🎉'),
         '',
         order.mode === 'pickup' ? `Pedido ${n} retirado.` : `Pedido ${n} entregue.`,
-        `Obrigado por pedir no ${storeName || 'nosso delivery'}! ❤️`,
+        `Obrigada por pedir no ${storeName || 'nosso delivery'}! ❤️`,
       ].join('\n');
     case 'canceled':
       return [
