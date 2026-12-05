@@ -267,7 +267,7 @@ function onWhatsappMessage(msg) {
     // O eco do envio pode vir com outro ID da mesma pessoa (enviado para
     // "<telefone>@c.us", ecoado como "<id>@lid"): compara também pelo telefone.
     const phoneChat = msg.phone ? `${msg.phone}@c.us` : '';
-    const manual = !sendQueue.sentRecently(chatId) && !(phoneChat && sendQueue.sentRecently(phoneChat));
+    const manual = !sendQueue.isRobotEcho(chatId, msg.text) && !(phoneChat && sendQueue.isRobotEcho(phoneChat, msg.text));
     if (TEST_LOG) console.log(`[teste] eco chat=${chatId} telefone=${msg.phone || '?'} manual=${manual}`);
     if (manual && bot.autoPauseOnManualReply && bot.status === 'active' && !store.isPaused(chatId)) {
       store.pauseChat(chatId, '15m');

@@ -116,3 +116,12 @@ test('o "digitando" não segura o envio (antes somava o tempo duas vezes)', asyn
   const total = sleeps.reduce((a, b) => a + b, 0);
   assert.ok(total < 3000, `esperou ${total} ms`);
 });
+
+test('eco do robô é reconhecido pelo texto; a Sil digitando logo depois não', async () => {
+  const { SendQueue } = require('../src/main/queues');
+  const q = new SendQueue({ transport: { typing: async () => {}, send: async () => {} }, sleep: async () => {} });
+  await q.enqueue('a@c.us', ['Aceitamos: Pix, Dinheiro.']);
+  assert.equal(q.isRobotEcho('a@c.us', 'Aceitamos: Pix, Dinheiro.'), true);
+  assert.equal(q.isRobotEcho('a@c.us', 'Pix na máquina de cartão'), false);
+  assert.equal(q.isRobotEcho('123@lid', 'Aceitamos: Pix, Dinheiro.'), true);
+});

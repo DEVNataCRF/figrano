@@ -37,6 +37,7 @@ class SendQueue {
     this.random = random;
     this.chats = new Map();
     this.lastSentAt = new Map();
+    this.sentTexts = new Map(); // chatId → [{ text, at }] do que o robô mandou (para reconhecer o eco)
   }
 
   /**
@@ -74,6 +75,7 @@ class SendQueue {
           await this.sleep(delay);
           if (respectsPause && this.isPaused(chatId)) { result.skipped += 1; continue; }
           this.lastSentAt.set(chatId, Date.now());
+          this.rememberText(chatId, text);
           await this.transport.send(chatId, text);
           this.lastSentAt.set(chatId, Date.now());
           result.sent += 1;
@@ -88,11 +90,37 @@ class SendQueue {
     });
   }
 
+  rememberText(chatId, text) {
+    const now = Date.now();
+    const list = (this.sentTexts.get(chatId) || []).filter((e) => now - e.at < 120000);
+    list.push({ text: plainText(text), at: now });
+    this.sentTexts.set(chatId, list.slice(-20));
+  }
+
+  /**
+   * Esta mensagem que saiu do nosso número é eco de uma do robô? Compara pelo texto: a Sil pode
+   * digitar logo depois do robô (antes, só a janela de 8 s fazia a resposta dela parecer do robô).
+   * Sem texto, cai na janela de tempo.
+   */
+  isRobotEcho(chatId, text, windowMs = 120000) {
+    const t = plainText(text);
+    if (!t) return this.sentRecently(chatId);
+    const now = Date.now();
+    if ((this.sentTexts.get(chatId) || []).some((e) => now - e.at < windowMs && e.text === t)) return true;
+    // O eco pode chegar com outro ID da conversa (@lid): mesmo texto em qualquer conversa há pouco
+    for (const list of this.sentTexts.values()) if (list.some((e) => now - e.at < 30000 && e.text === t)) return true;
+    return false;
+  }
+
   /** O robô enviou algo nesta conversa nos últimos `windowMs`? */
   sentRecently(chatId, windowMs = 8000) {
     const at = this.lastSentAt.get(chatId);
     return at !== undefined && Date.now() - at < windowMs;
   }
+}
+
+function plainText(text) {
+  return String(text || '').replace(/\s+/g, ' ').trim();
 }
 
 module.exports = { SerialQueue, SendQueue };

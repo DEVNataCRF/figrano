@@ -376,3 +376,26 @@ test('conversa da Lara: Pix na maquininha, sem repetir a saudação e "chamar a 
   const atendente = await say('5');
   assert.match(atendente.replies[0], /vou chamar a Sil/);
 });
+
+test('"ok", "obrigada" e emoji não recebem resposta; "?" vai para a Sil', async () => {
+  const { store, say } = setup();
+  store.updateSettings('store', { ownerName: 'Sil' });
+  await say('oi');
+  for (const ack of ['Ok', 'obrigada!', 'Ah ok', '👍', 'valeu']) {
+    const out = await say(ack);
+    assert.equal(out.replies.length, 0, ack);
+  }
+  await say('sabe se a minha filha pode buscar?');
+  const q = await say('?');
+  assert.ok(q.effects.some((e) => e.type === 'question_for_sil' && /buscar/.test(e.text)));
+});
+
+test('cliente com pedido em andamento: pedido de mudança vai para a Sil, sem saudação', async () => {
+  const { store, engine } = setup();
+  store.updateSettings('store', { ownerName: 'Sil' });
+  store.lastOrderOf = () => ({ number: 7, status: 'preparing' });
+  const out = await engine.handle({ chatId: '5528999990001@c.us', name: 'Yass', type: 'chat', text: 'Vcs podem adicionar mais um molho de Maionese' });
+  assert.doesNotMatch(out.replies.join('\n'), /Que bom ter você por aqui/);
+  assert.match(out.replies[0], /deixar com a Sil/);
+  assert.ok(out.effects.some((e) => e.type === 'question_for_sil'));
+});

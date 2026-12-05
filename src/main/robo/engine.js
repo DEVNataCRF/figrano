@@ -375,6 +375,17 @@ class BotEngine {
       return true;
     }
 
+    // "Ok", "obrigada", "👍": só confirma o que já foi dito. Sem resposta (antes vinha a
+    // saudação inteira ou "Não entendi")
+    if (['idle', 'ordering'].includes(session.state) && isAck(rawText)) return true;
+
+    // Só "?" (ou "??"): o cliente está esperando resposta da mensagem anterior. Vai para a Sil
+    if (/^[?\s]+$/.test(String(rawText)) && session.state === 'idle') {
+      const previous = [...session.history].reverse().find((turn) => turn.role === 'user');
+      this.forwardToSil(session, out, previous ? `${previous.text} ?` : '?');
+      return true;
+    }
+
     // Botão "Continuar no WhatsApp" da página do pedido ("...fazer o pedido #214 pelo site...").
     // Vem antes da leitura livre (que leria o 214 como item) e da IA: responde o status.
     if (session.state === 'idle' && /pedido\s*#\s*\d+/i.test(rawText) && /pelo site/i.test(rawText)) {
@@ -536,25 +547,39 @@ ${whoOf(this.store.settings.store).A} confirma cada encomenda por aqui, com o va
     );
   }
 
+  /**
+   * Mensagem que o robô não sabe responder vai para a Sil (fila "Atender"). O cliente recebe
+   * uma resposta só a cada FORWARD_GAP_MS; o resto da conversa fica com ela.
+   */
+  forwardToSil(session, out, rawText) {
+    const store = this.store.settings.store;
+    const nowMs = this.now().getTime();
+    if (nowMs - (session.forwardedAt || 0) > FORWARD_GAP_MS) {
+      out.replies.push(`Essa eu vou deixar com ${whoOf(store).a}, que te responde já já por aqui 😊`);
+    }
+    session.forwardedAt = nowMs;
+    out.effects.push({ type: 'question_for_sil', chatId: session.chatId, name: session.name || '', text: String(rawText).slice(0, 300) });
+  }
+
   fallback(session, out, rawText = '') {
+    const who = whoOf(this.store.settings.store).a;
     if (session.state === 'idle') {
-      // Já mandou a saudação há pouco: não repete o menu inteiro. A mensagem vai para a Sil
-      // (fila "Atender"), com uma resposta só, e o resto da conversa fica com ela
-      if (this.welcomedRecently(session) && String(rawText).trim()) {
-        const store = this.store.settings.store;
-        const nowMs = this.now().getTime();
-        if (nowMs - (session.forwardedAt || 0) > FORWARD_GAP_MS) {
-          out.replies.push(`Essa eu vou deixar com ${whoOf(store).a}, que te responde já já por aqui 😊`);
-        }
-        session.forwardedAt = nowMs;
-        out.effects.push({ type: 'question_for_sil', chatId: session.chatId, name: session.name || '', text: String(rawText).slice(0, 300) });
+      // Já mandou a saudação há pouco, ou o cliente tem pedido em andamento ("vcs podem adicionar
+      // mais um molho?"): não manda o menu de novo, a mensagem vai para a Sil
+      const last = this.store.lastOrderOf?.(session.chatId, session.phone);
+      const activeOrder = Boolean(last && !['done', 'canceled'].includes(last.status));
+      if ((this.welcomedRecently(session) || activeOrder) && String(rawText).trim()) {
+        this.forwardToSil(session, out, rawText);
         return;
       }
       this.welcome(session, out);
     } else {
+      const link = this.onlineLink(session.chatId);
       out.replies.push(session.state === 'ordering'
-        ? 'Não entendi. Para pedir, mande o número do item com a quantidade (ex.: *10x1* = 10 unidades do item 1). Digite *carrinho* para conferir, *fechar* para finalizar ou *atendente* para falar com uma pessoa.'
-        : 'Não entendi. Se preferir, digite *atendente* para falar com uma pessoa ou *cancelar* para recomeçar.');
+        ? `Não entendi muito bem 🤔 Para pedir por aqui, mande o número do item e a quantidade (ex.: *10x1* = 10 unidades do item 1).${link ? ` Se preferir, pelo site é mais fácil: ${link}` : ''}
+
+Digite *carrinho* para conferir, *fechar* para finalizar ou *atendente* para falar com ${who === 'a loja' ? 'alguém da loja' : who}.`
+        : `Não entendi muito bem 🤔 Se preferir, digite *atendente* para falar com ${who === 'a loja' ? 'alguém da loja' : who} ou *cancelar* para recomeçar.`);
     }
   }
 
@@ -1305,6 +1330,15 @@ function orderStatusText(order, store, link, now = Date.now()) {
  * Compara os 8 últimos dígitos (com ou sem 55, DDD e o 9 da frente).
  */
 /** "a Sil" / "A Sil" com o nome de quem atende (Ajustes → Buffet); sem nome, "a loja". */
+/** Mensagem que só confirma ("ok", "obrigada", "valeu", "👍"): não pede resposta. */
+function isAck(rawText) {
+  const raw = String(rawText || '').trim();
+  if (!raw) return false;
+  if (/^[\p{Extended_Pictographic}\p{Emoji_Modifier}‍️\s!.]+$/u.test(raw) && !/[0-9#*]/.test(raw)) return true;
+  const t = normalize(raw).replace(/[!.,]+/g, ' ').replace(/\s+/g, ' ').trim();
+  return /^((ah|ahh|aah) )?(ok|okay|okk|blz|beleza|certo|ta bom|ta|ta certo|tudo bem|entendi|show|perfeito|otimo|combinado|obrigad[oa]|obg|brigad[oa]|valeu|vlw|ok obrigad[oa]|ok obg|ok valeu|ok blz|muito obrigad[oa]|obrigad[oa] viu|de nada|amem|top|joia|massa)$/.test(t);
+}
+
 function whoOf(store) {
   const owner = String(store?.ownerName || '').trim();
   return { a: owner ? `a ${owner}` : 'a loja', A: owner ? `A ${owner}` : 'A loja' };
