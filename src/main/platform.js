@@ -521,6 +521,27 @@ class Platform {
     return this.request('PATCH', `/delivery/orders/${encodeURIComponent(orderId)}/status`, { status: 'PREPARING' });
   }
 
+  /** Muda o status (comando da equipe pelo WhatsApp); o aviso ao cliente sai no próximo ciclo. */
+  async setOrderStatus(orderId, status, courierId = null) {
+    const order = await this.request('PATCH', `/delivery/orders/${encodeURIComponent(orderId)}/status`, {
+      status, ...(courierId ? { courierId } : {}),
+    });
+    this.pollOrders().catch(() => {});
+    return order;
+  }
+
+  /** Entregadores cadastrados (guardados por 5 min): o número de cada um vira número da equipe. */
+  async couriers() {
+    if (this.couriersCache && Date.now() - this.couriersCache.at < 5 * 60e3) return this.couriersCache.list;
+    try {
+      const list = await this.request('GET', '/delivery/couriers');
+      this.couriersCache = { at: Date.now(), list: Array.isArray(list) ? list : [] };
+    } catch {
+      if (!this.couriersCache) return [];
+    }
+    return this.couriersCache.list;
+  }
+
   /** Brinde do pedido 100, 200... escolhido pelo cliente no WhatsApp. */
   async chooseGift(orderId, choice) {
     const order = await this.request('POST', `/delivery/orders/${encodeURIComponent(orderId)}/gift`, { choice });

@@ -9,6 +9,7 @@ const os = require('node:os');
 
 const { Store } = require('./store');
 const { BotEngine, robotAnswers } = require('./robo/engine');
+const { createStaffCommands, phoneKey, numberKeys } = require('./robo/equipe');
 const { AiResponder } = require('./ia/ai');
 const { menuText, money } = require('./robo/format');
 const { statusAviso, reviewRequest, receivedMessage, awaitingPixMessage, pixConfirmedMessage, delayMessage } = require('./robo/avisos');
@@ -278,6 +279,14 @@ function onWhatsappMessage(msg) {
   if (!MESSAGE_TYPES.has(msg.type) || msg.isNew === false) return;
   if (msg.timestamp && Date.now() / 1000 - msg.timestamp > STALE_MESSAGE_SECONDS) return;
 
+  // Equipe (a Sil pelo número pessoal, entregadores cadastrados): só comandos de pedido
+  // ("pedido 1 saiu", "pedido 3 entregue", também por áudio). Nunca cai no robô de clientes.
+  const staff = staffOf(msg);
+  if (staff) {
+    receiveQueue.push(() => handleStaff(chatId, msg, staff)).catch((error) => console.error('[equipe] falha:', error));
+    return;
+  }
+
   if (TEST_LOG) console.log(`[teste] recebida chat=${chatId} telefone=${msg.phone || '?'} tipo=${msg.type} texto=${JSON.stringify(msg.text || '')}`);
 
   // Falou do comprovante mas mandou só texto (ex.: a mensagem pronta do site): pede a imagem
@@ -342,6 +351,38 @@ function onWhatsappMessage(msg) {
   }
 
   receiveQueue.push(() => diag.medir('resposta_robo', () => respond(chatId, msg))).catch((error) => console.error('[robô] falha ao processar mensagem:', error));
+}
+
+/** Quem da equipe mandou: { role: 'dona' } ou { role: 'entregador', courier }; cliente → null. */
+function staffOf(msg) {
+  if (!platform) return null;
+  const key = phoneKey(msg.phone || String(msg.chatId || '').split('@')[0]);
+  if (!key) return null;
+  platform.couriers().catch(() => {}); // mantém a lista atualizada (cache de 5 min)
+  if (numberKeys(store.settings.bot.ownerNumbers).includes(key)) return { role: 'dona' };
+  const courier = (platform.couriersCache?.list || []).find((c) => c.isActive !== false && phoneKey(c.phone) === key);
+  return courier ? { role: 'entregador', courier } : null;
+}
+
+async function handleStaff(chatId, msg, staff) {
+  let text = msg.type === 'chat' ? msg.text || '' : '';
+  if (msg.type === 'ptt' || msg.type === 'audio') {
+    try {
+      const media = await whatsapp.call('audioBase64', msg.id);
+      const heard = await platform.transcribe(media?.base64, 'pedido saiu para entrega, pedido entregue, um, dois, três');
+      text = heard?.text || '';
+    } catch (error) {
+      console.error('[equipe] áudio não transcrito:', error?.message || error);
+    }
+  }
+  const handle = createStaffCommands({
+    orders: () => platform.orders,
+    setStatus: (orderId, status, courierId) => platform.setOrderStatus(orderId, status, courierId),
+    activeCouriers: () => (platform.couriersCache?.list || []).filter((c) => c.isActive !== false),
+  });
+  const reply = await handle({ text, courier: staff.role === 'entregador' ? staff.courier : null });
+  console.log(`[equipe] ${staff.role}: ${JSON.stringify(text).slice(0, 120)} → ${reply.split('\n')[0]}`);
+  await sendToChat(chatId, [reply], { respectsPause: false });
 }
 
 /** Modo de teste: guarda o áudio recebido para comparar modelos de transcrição com voz real. */

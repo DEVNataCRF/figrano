@@ -49,6 +49,8 @@ function defaultData() {
         knownStreets: 'Avenida Francisco Lacerda de Aguiar\nRua do Teatro',
         // Com o robô desligado, ele responde só a estes números (um por linha): teste sem ligar para todos
         testNumbers: '',
+        // Número pessoal da Sil: manda "pedido 1 saiu" / "pedido 3 entregue" e o sistema atualiza
+        ownerNumbers: '',
       },
       ai: {
         enabled: false,
