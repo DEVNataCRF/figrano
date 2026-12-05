@@ -53,3 +53,22 @@ test('a Sil mandando "saiu" com um entregador só: o pedido vai com ele', async 
   await handle({ text: 'pedido cinco saiu', courier: null });
   assert.deepEqual(calls, [['a', 'OUT_FOR_DELIVERY', 'unico']]);
 });
+
+test('a Sil esgota e devolve item do cardápio pelo WhatsApp; entregador não', async () => {
+  const calls = [];
+  const items = [{ id: 'b', name: 'Batata frita' }, { id: 'c', name: 'Batata com cheddar e bacon' }, { id: 'm1', name: '10 mini-churros' }, { id: 'm2', name: '25 mini-churros' }];
+  const handle = createStaffCommands({ orders: () => [], setStatus: async () => {}, menuItems: () => items, setSoldOut: async (id, v) => { calls.push([id, v]); } });
+  let reply = await handle({ text: 'Acabou a batata frita, retirar do site como esgotado', owner: true });
+  assert.deepEqual(calls, [['b', true]]);
+  assert.match(reply, /esgotado[\s\S]*Batata frita/);
+  reply = await handle({ text: 'voltou a batata frita', owner: true });
+  assert.deepEqual(calls.at(-1), ['b', false]);
+  reply = await handle({ text: 'esgotou o mini churros', owner: true });
+  assert.equal(calls.length, 4);
+  assert.match(reply, /10 mini-churros[\s\S]*25 mini-churros/);
+  reply = await handle({ text: 'acabou o pastel', owner: true });
+  assert.match(reply, /Não achei "pastel"/);
+  assert.equal(calls.length, 4);
+  reply = await handle({ text: 'acabou a batata frita', owner: false });
+  assert.equal(calls.length, 4);
+});

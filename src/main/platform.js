@@ -543,6 +543,12 @@ class Platform {
     return null;
   }
 
+  /** Esgotado/de volta (a Sil pelo WhatsApp): muda na API e relê o cardápio do robô. */
+  async setSoldOut(productId, soldOut) {
+    await this.request('PATCH', `/delivery/products/${productId}/sold-out`, { soldOut: Boolean(soldOut) });
+    await this.refreshMenu();
+  }
+
   /** Muda o status (comando da equipe pelo WhatsApp); o aviso ao cliente sai no próximo ciclo. */
   async setOrderStatus(orderId, status, courierId = null) {
     const order = await this.request('PATCH', `/delivery/orders/${encodeURIComponent(orderId)}/status`, {

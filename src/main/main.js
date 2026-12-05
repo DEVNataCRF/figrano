@@ -406,7 +406,9 @@ async function handleStaff(chatId, msg, staff) {
   if (msg.type === 'ptt' || msg.type === 'audio') {
     try {
       const media = await whatsapp.call('audioBase64', msg.id);
-      const heard = await platform.transcribe(media?.base64, 'pedido saiu para entrega, pedido entregue, um, dois, três');
+      // A Sil também fala do cardápio ("acabou a batata frita"): os nomes ajudam a transcrição
+      const names = staff.role === 'dona' ? platform.numberedItems().map((i) => i.name).slice(0, 40).join(', ') : '';
+      const heard = await platform.transcribe(media?.base64, `pedido saiu para entrega, pedido entregue, um, dois, três${names ? `, acabou, voltou, ${names}` : ''}`);
       text = heard?.text || '';
     } catch (error) {
       console.error('[equipe] áudio não transcrito:', error?.message || error);
@@ -416,8 +418,10 @@ async function handleStaff(chatId, msg, staff) {
     orders: () => platform.orders,
     setStatus: (orderId, status, courierId) => platform.setOrderStatus(orderId, status, courierId),
     activeCouriers: () => (platform.couriersCache?.list || []).filter((c) => c.isActive !== false),
+    menuItems: () => platform.numberedItems(),
+    setSoldOut: (productId, soldOut) => platform.setSoldOut(productId, soldOut),
   });
-  const reply = await handle({ text, courier: staff.role === 'entregador' ? staff.courier : null });
+  const reply = await handle({ text, courier: staff.role === 'entregador' ? staff.courier : null, owner: staff.role === 'dona' });
   console.log(`[equipe] ${staff.role}: ${JSON.stringify(text).slice(0, 120)} → ${reply.split('\n')[0]}`);
   await sendToChat(chatId, [reply], { respectsPause: false });
 }
