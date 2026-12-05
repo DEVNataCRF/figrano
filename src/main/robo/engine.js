@@ -569,9 +569,9 @@ ${whoOf(this.store.settings.store).A} confirma cada encomenda por aqui, com o va
       // mais um molho?"): não manda o menu de novo, a mensagem vai para a Sil
       const last = this.store.lastOrderOf?.(session.chatId, session.phone);
       const activeOrder = Boolean(last && !['done', 'canceled'].includes(last.status));
-      // Frase de verdade (4+ palavras, como um áudio da família) que não é sobre pedido: vai para a Sil.
+      // Frase de verdade (3+ palavras, como um áudio da família) que não é sobre pedido: vai para a Sil.
       // "oi", "?" e mensagens curtas que o robô não entende recebem a saudação
-      const sentence = String(rawText).trim().split(/\s+/).length >= 4;
+      const sentence = String(rawText).trim().split(/\s+/).length >= 3;
       if ((this.welcomedRecently(session) || activeOrder || sentence) && String(rawText).trim()) {
         this.forwardToSil(session, out, rawText);
         return;

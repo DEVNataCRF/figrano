@@ -521,6 +521,28 @@ class Platform {
     return this.request('PATCH', `/delivery/orders/${encodeURIComponent(orderId)}/status`, { status: 'PREPARING' });
   }
 
+  /**
+   * Encomenda de Natal deste telefone ainda sem confirmar (a imagem que ele manda é o comprovante
+   * da entrada). Olha as datas da temporada de hoje em diante. Sem acesso ao Natal: null.
+   */
+  async pendingNatalFor(phone) {
+    const key = String(phone || '').replace(/\D/g, '').slice(-8);
+    if (key.length < 8) return null;
+    try {
+      const { config } = await this.request('GET', '/natal/config');
+      if (!config?.enabled) return null;
+      const today = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
+      for (const d of (config.dates || []).filter((x) => x.date >= today)) {
+        const day = await this.request('GET', `/natal/day/${d.date}`);
+        const found = (day?.orders || []).find((o) => !o.confirmed && String(o.customerPhone || '').replace(/\D/g, '').slice(-8) === key);
+        if (found) return { ...found, date: d.date, dayLabel: d.label };
+      }
+    } catch (error) {
+      console.error('[natal] não consegui olhar as encomendas:', error?.message || error);
+    }
+    return null;
+  }
+
   /** Muda o status (comando da equipe pelo WhatsApp); o aviso ao cliente sai no próximo ciclo. */
   async setOrderStatus(orderId, status, courierId = null) {
     const order = await this.request('PATCH', `/delivery/orders/${encodeURIComponent(orderId)}/status`, {

@@ -319,6 +319,27 @@ function onWhatsappMessage(msg) {
       }).catch(() => {});
       return;
     }
+    // Encomenda de Natal esperando a entrada: a imagem é o comprovante. Vai para a Sil
+    // (fila Atender, som e celular pessoal); o cliente recebe a confirmação de que chegou
+    if (robotAnswers(bot, msg)) {
+      receiveQueue.push(async () => {
+        const natal = await platform.pendingNatalFor(msg.phone);
+        if (!natal) return respond(chatId, msg);
+        const who = platform.storeSettings(store.settings.store).ownerName;
+        alertSound('sil');
+        store.addHandoff({
+          chatId, name: msg.name || natal.customerName, phone: msg.phone,
+          motive: `Comprovante da entrada do Natal ${natal.ref} (${money(natal.depositDue)}): confira e confirme em Buffet → Natal`,
+          priority: 'high', area: 'buffet',
+        });
+        notify(`Comprovante do Natal: ${natal.ref}`, `${natal.customerName} · entrada ${money(natal.depositDue)}. Confira e confirme em Buffet → Natal.`, 'handoffs');
+        notifyOwnerPhone(`🎄 Comprovante da entrada do Natal *${natal.ref}* de *${natal.customerName}* (entrada de ${money(natal.depositDue)}).\nConfira no WhatsApp da loja e confirme em Buffet → Natal.`);
+        await sendToChat(chatId, [
+          `Recebi seu comprovante da encomenda de Natal *${natal.ref}* 🎄 ${who ? `A ${who}` : 'A loja'} confere e confirma sua encomenda por aqui 😊`,
+        ], { respectsPause: false });
+      }).catch((error) => console.error('[natal] comprovante:', error?.message || error));
+      return;
+    }
   }
 
   // Mensagem de voz: transcreve pela API (Whisper na Cloudflare) e o robô trata como texto.

@@ -408,3 +408,12 @@ test('áudio da família (assunto que não é pedido) vai para a Sil, sem sauda�
   assert.match(out.replies[0], /passar sua mensagem para a Sil/);
   assert.ok(out.effects.some((e) => e.type === 'question_for_sil' && /mais cedo/.test(e.text)));
 });
+
+test('mensagem curta da família (3 palavras) também vai para a Sil', async () => {
+  const { store, say } = setup();
+  store.updateSettings('store', { ownerName: 'Sil' });
+  const out = await say('mãe me liga');
+  assert.match(out.replies[0], /passar sua mensagem para a Sil/);
+  const oi = await setup().say('oi tudo bem');
+  assert.match(oi.replies[0], /Que bom ter você por aqui/);
+});
