@@ -172,6 +172,16 @@ function answerFaq(rawText, { store, items, link, hasActiveOrder = false }) {
       : null;
   }
 
+  // Pix (e "me manda a chave?"): sem Pix online, é na maquininha, na entrega.
+  // Vem antes de tudo que fala de "pedido" ("fiz um pedido e queria pagar em pix")
+  if (store.payOnDelivery && (/\bpix\b/.test(text) || /\b(chave|qr ?code)\b/.test(text))) {
+    const base = 'Aqui o Pix é feito na maquininha, na hora da entrega 😊 O entregador leva a maquininha e você paga pelo QR code dela, sem precisar de chave.';
+    if (hasActiveOrder) {
+      return { text: `${base}\n\nSeu pedido já está com a gente, é só avisar o entregador que vai ser no Pix.`, notifySil: true };
+    }
+    return `${base}${link ? `\n\nNo site, é só escolher *Pix na maquininha* na hora de pagar.${pedirAqui}` : ''}`;
+  }
+
   // Formas de pagamento
   // (pergunta curta que cita uma forma de pagamento também: "ces acwita cartao?", "pix?")
   const asksPayment = /\b(pix|cartao|debito|credito|dinheiro|maquininha|vale)\b/.test(text)

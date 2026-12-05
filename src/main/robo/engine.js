@@ -12,6 +12,8 @@ const { fixStreetName } = require('./ruas');
 
 const SESSION_TTL_MS = 2 * 60 * 60e3; // conversa parada por 2 h recomeça do zero
 const CLOSED_NOTICE_GAP_MS = 30 * 60e3; // não repete o aviso de loja fechada a cada mensagem
+const WELCOME_GAP_MS = 2 * 60 * 60e3; // saudação completa no máximo 1x a cada 2 h por conversa
+const FORWARD_GAP_MS = 10 * 60e3; // "vou deixar com a Sil" no máximo 1x a cada 10 min
 
 function normalize(text) {
   return String(text || '')
@@ -352,7 +354,7 @@ class BotEngine {
     const handled = await this.rules(session, text, out);
     if (!handled) {
       const answered = await this.askAi(session, text, out);
-      if (!answered) this.fallback(session, out);
+      if (!answered) this.fallback(session, out, text);
     }
 
     session.history.push({ role: 'user', text });
@@ -479,14 +481,28 @@ ${whoOf(this.store.settings.store).A} confirma cada encomenda por aqui, com o va
     }
     if (text === '5') { this.requestHuman(session, out, { motive: 'Pediu atendente pelo menu' }); return true; }
     if (hasAny(` ${text} `, INTENTS.greeting.map((w) => ` ${w} `)) || text.length <= 3) {
+      // "Oi" de novo pouco depois da saudação: resposta curta, sem o menu inteiro
+      if (this.welcomedRecently(session)) {
+        const link = this.onlineLink(session.chatId);
+        out.replies.push(`Oi de novo! 😊 ${link ? `O cardápio está aqui: ${link}
+
+` : ''}Se quiser falar com ${whoOf(store).a}, é só responder *5*.`);
+        return true;
+      }
       this.welcome(session, out);
       return true;
     }
     return false;
   }
 
+  /** A saudação completa saiu há menos de WELCOME_GAP_MS? */
+  welcomedRecently(session) {
+    return Boolean(session.welcomedAt) && this.now().getTime() - session.welcomedAt < WELCOME_GAP_MS;
+  }
+
   welcome(session, out) {
     const store = this.store.settings.store;
+    session.welcomedAt = this.now().getTime();
     const first = String(session.name || '').trim().split(/\s+/)[0] || '';
     // "natã" → "Natã"; nome que não é palavra (emoji, número) não entra
     const nameOk = /^[\p{L}][\p{L}'-]*$/u.test(first);
@@ -520,8 +536,20 @@ ${whoOf(this.store.settings.store).A} confirma cada encomenda por aqui, com o va
     );
   }
 
-  fallback(session, out) {
+  fallback(session, out, rawText = '') {
     if (session.state === 'idle') {
+      // Já mandou a saudação há pouco: não repete o menu inteiro. A mensagem vai para a Sil
+      // (fila "Atender"), com uma resposta só, e o resto da conversa fica com ela
+      if (this.welcomedRecently(session) && String(rawText).trim()) {
+        const store = this.store.settings.store;
+        const nowMs = this.now().getTime();
+        if (nowMs - (session.forwardedAt || 0) > FORWARD_GAP_MS) {
+          out.replies.push(`Essa eu vou deixar com ${whoOf(store).a}, que te responde já já por aqui 😊`);
+        }
+        session.forwardedAt = nowMs;
+        out.effects.push({ type: 'question_for_sil', chatId: session.chatId, name: session.name || '', text: String(rawText).slice(0, 300) });
+        return;
+      }
       this.welcome(session, out);
     } else {
       out.replies.push(session.state === 'ordering'
@@ -1058,7 +1086,8 @@ ${link}`;
     });
     this.store.pauseChat(session.chatId, '24h', this.now().getTime());
     out.effects.push({ type: 'handoff', handoff });
-    const message = 'Certo, vou chamar uma pessoa da equipe para continuar com você. Aguarde um instante.';
+    const who = whoOf(this.store.settings.store).a;
+    const message = `Certo, vou chamar ${who === 'a loja' ? 'alguém da loja' : who} para continuar com você. Só um instante 😊`;
     out.replies.push(message);
     return message;
   }

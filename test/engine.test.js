@@ -158,7 +158,7 @@ test('cancelar no meio zera o pedido', async () => {
 test('pedir atendente registra o chamado e pausa a conversa', async () => {
   const { say, store } = setup();
   const out = await say('quero falar com um atendente');
-  assert.match(out.replies[0], /pessoa da equipe/);
+  assert.match(out.replies[0], /vou chamar (a |alguém da loja)/);
   assert.equal(out.effects[0].type, 'handoff');
   assert.equal(store.handoffs.length, 1);
   assert.equal(store.isPaused(CHAT, OPEN_TIME.getTime()), true);
@@ -356,4 +356,23 @@ test('delivery desligado: a mensagem de fechado mostra o horário da semana', ()
   const { hoursText } = require('../src/main/robo/format');
   const week = { 0: { open: '18:00', close: '23:30' }, 1: { closed: true }, 2: { closed: true }, 3: { closed: true }, 4: { open: '18:00', close: '23:30' }, 5: { open: '18:00', close: '23:30' }, 6: { open: '18:00', close: '23:30' } };
   assert.equal(hoursText(week), 'Quinta a domingo: 18:00 às 23:30');
+});
+
+test('conversa da Lara: Pix na maquininha, sem repetir a saudação e "chamar a Sil"', async () => {
+  const { store, say } = setup();
+  store.updateSettings('store', { ownerName: 'Sil', payOnDelivery: true, payments: ['Pix', 'Dinheiro', 'Cartão'] });
+  const first = await say('Ei Silvana, boa noite');
+  assert.match(first.replies[0], /Que bom ter você por aqui/);
+  const pix = await say('Eu fiz um pedido agora e eu gostaria de pagar em pix, lá no site não tinha essa opção');
+  assert.match(pix.replies[0], /Pix é feito na maquininha/);
+  const chave = await say('Voce consegue me mandar a chave?');
+  assert.match(chave.replies[0], /sem precisar de chave/);
+  const outra = await say('minha filha que vai receber, tudo bem?');
+  assert.doesNotMatch(outra.replies.join('\n'), /Que bom ter você por aqui/);
+  assert.match(outra.replies[0], /deixar com a Sil/);
+  assert.ok(outra.effects.some((e) => e.type === 'question_for_sil'));
+  const oi = await say('oi');
+  assert.match(oi.replies[0], /Oi de novo/);
+  const atendente = await say('5');
+  assert.match(atendente.replies[0], /vou chamar a Sil/);
 });
