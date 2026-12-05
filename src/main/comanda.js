@@ -227,7 +227,29 @@ function renderReceipt(kind, order, store = {}, qrSvg = '') {
   return page(paper, `Pedido ${order.number} · ${KIND_LABELS[kind]}`, body);
 }
 
+/**
+ * Lista da cozinha do Natal de um dia, no papel da térmica (antes saía do navegador em A4 e
+ * desformatava na POS-80). `list` = { title, subtitle, groups: [{ title, rows: [{ name, amount, detail }] }], warning }
+ */
+function renderNatalList(list, store = {}) {
+  const paper = paperOf(store.paperWidth);
+  const groups = (list.groups || []).map((g) => `
+<div class="label" style="margin-top:2mm">${escapeHtml(g.title)}</div>
+${(g.rows || []).map((r) => `
+<div class="prod" style="grid-template-columns:1fr auto"><div class="n wrap" style="font-size:1.15rem">${escapeHtml(r.name)}${r.detail ? `<div class="extra" style="font-size:.85rem">${escapeHtml(r.detail)}</div>` : ''}</div><span class="q" style="font-size:1.15rem;text-align:right;white-space:nowrap">${escapeHtml(r.amount)}</span></div>`).join('')}`).join('');
+  const body = `
+${store.storeName ? `<div class="store">${escapeHtml(store.storeName)}</div>` : ''}
+<div class="kind">${escapeHtml(list.title || 'Natal')}</div>
+${list.subtitle ? `<div class="forecast">${escapeHtml(list.subtitle)}</div>` : ''}
+<div class="rule"></div>
+${groups}
+${list.warning ? `<div class="obs"><div class="wrap">${escapeHtml(list.warning)}</div></div>` : ''}
+<div class="foot">${store.storeName ? `${escapeHtml(store.storeName)} • ` : ''}Lista da cozinha</div>`;
+  return page(paper, list.title || 'Natal', body);
+}
+
 module.exports = {
+  renderNatalList,
   KINDS, KIND_LABELS, renderReceipt, customerKind, paperOf, pageHeightMicrons,
   // dados (reexportados para quem já usava daqui)
   paymentInstructions, isPixConfirmed, splitAddress, mapsUrl, displayPhone, forecastOf,

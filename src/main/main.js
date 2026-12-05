@@ -29,7 +29,7 @@ function appIcon(size) {
   return nativeImage.createFromBuffer(iconPng(size));
 }
 const QRCode = require('qrcode');
-const { renderReceipt, customerKind, KINDS, paperOf, pageHeightMicrons } = require('./comanda');
+const { renderReceipt, renderNatalList, customerKind, KINDS, paperOf, pageHeightMicrons } = require('./comanda');
 const { DOTS_PER_MM, rasterFromBgra, isThermalPrinter, sendRaw } = require('./escpos');
 const { mapsUrl, etaRanges, paymentInstructions, displayPhone } = require('./comanda-dados');
 const { exampleOrder } = require('./comanda-exemplo');
@@ -731,6 +731,7 @@ const api = {
   // Comanda do pedido (o painel manda o pedido como veio da API). Sem `kinds`, saem as vias
   // escolhidas em Ajustes; com `kinds`, só aquelas (ex.: reimprimir só a da cozinha).
   'orders:print': (apiOrder, kinds) => printOrderCopies(platform.toLocal(apiOrder), kinds),
+  'natal:print': (list) => printNatalList(list),
   // Teste e pré-visualização: pedido de exemplo marcado "COMANDA DE TESTE" (nunca vai para a API)
   'orders:printTest': (kind = 'entrega') => printReceipt(kindOrThrow(kind), exampleOrder(kind)),
   'orders:preview': async (kind = 'entrega', paperWidth) => receiptPage(kindOrThrow(kind), exampleOrder(kind), paperWidth),
@@ -891,6 +892,16 @@ async function receiptPage(kind, order, paperWidth) {
 async function printReceipt(kind, order) {
   if (!order) throw new Error('Pedido não encontrado.');
   const { html, paperWidth } = await receiptPage(kind, order);
+  return printHtml(html, paperWidth);
+}
+
+/** Lista da cozinha do Natal na térmica, do mesmo jeito que a comanda. */
+async function printNatalList(list) {
+  const info = receiptStore();
+  return printHtml(renderNatalList(list || {}, info), info.paperWidth);
+}
+
+async function printHtml(html, paperWidth) {
   const deviceName = store.settings.app?.printerName || '';
   // Térmica: direto em ESC/POS (o driver de POS-80 solta papel em branco com página personalizada)
   const mode = store.settings.app?.printMode || (isThermalPrinter(deviceName) ? 'escpos' : 'windows');
