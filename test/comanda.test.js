@@ -203,3 +203,16 @@ test('exemplo da pré-visualização/teste vem marcado e com os dados completos'
     assert.doesNotMatch(t, /undefined|null|NaN/);
   }
 });
+
+test('rota do mapa: nome oficial da rua, sem "s/n", e referência solta vira só o bairro', () => {
+  const { mapsDestination } = require('../src/main/comanda-dados');
+  const store = { city: 'Guaçuí', state: 'ES' };
+  const dest = (address, neighborhood) => mapsDestination({ address, neighborhood }, store);
+  assert.equal(dest('Dejanira paraíso ferreira, 152 - Atrás da igreja azul - Bairro do Norte', 'Bairro do Norte'),
+    'Rua Djanira Paraíso Ferreira, 152, Bairro do Norte, Guaçuí - ES');
+  assert.equal(dest('Vicente silveira lopes, 28', 'Antônio Francisco Moreira'),
+    'Rua Vicente da Silveira Lopes, 28, Antônio Francisco Moreira, Guaçuí - ES');
+  assert.equal(dest('Rua Vale do Sol, s/n - portão à esquerda', 'Vale do Sol'), 'Rua Vale do Sol, Vale do Sol, Guaçuí - ES');
+  assert.equal(dest('No horto, em frente a escola na casa vermelha, s/n', 'Horto'), 'Horto, Guaçuí - ES');
+  assert.equal(dest('Rua das Flores 120', 'Centro'), 'Rua das Flores, 120, Centro, Guaçuí - ES');
+});

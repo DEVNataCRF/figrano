@@ -8,6 +8,8 @@
  * nada é recalculado, só o troco (o que o entregador leva), que não existe pronto no pedido.
  */
 
+const { matchStreet } = require('./robo/ruas');
+
 /** Fuso da loja (o mesmo de BUSINESS_TIME_ZONE em packages/business-rules). */
 const BUSINESS_TIME_ZONE = 'America/Sao_Paulo';
 /** Caminho somado ao preparo na entrega (o mesmo de DELIVERY_TRAVEL_MINUTES em web/lib/orders.js). */
@@ -52,9 +54,29 @@ function splitAddress(address, neighborhood) {
 
 /** Rota até o endereço (QR da comanda): abre o mapa do celular já traçando o caminho. */
 function mapsUrl(order, store = {}) {
+  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(mapsDestination(order, store))}`;
+}
+
+const STREET_TYPE = /^(rua|r|avenida|av|travessa|tv|trav|estrada|rodovia|rod|alameda|al|praca|largo|ladeira|beco|vila|via|servidao|br|es)\b/;
+
+/**
+ * Endereço que o mapa entende. O cliente escreve "Dejanira paraíso ferreira, 152": a rua vem
+ * com o nome oficial da base de ruas da cidade (OpenStreetMap), "Rua Djanira Paraíso Ferreira".
+ * "s/n" sai. Texto que não é rua ("No horto, em frente a escola") vira só bairro + cidade,
+ * para o mapa cair no bairro certo em vez de inventar um endereço.
+ */
+function mapsDestination(order, store = {}) {
   const { street } = splitAddress(order.address, order.neighborhood);
-  const destination = [street, text(order.neighborhood), [text(store.city), text(store.state)].filter(Boolean).join(' - ')].filter(Boolean).join(', ');
-  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}`;
+  const city = [text(store.city), text(store.state)].filter(Boolean).join(' - ');
+  const m = street.match(/^(.*?)[\s,]+(n[º°o.]?\s*)?(\d+[a-z]?|s\s*\/?\s*n)\.?$/i);
+  let name = (m ? m[1] : street).replace(/[\s,]+$/, '').trim();
+  const number = m && /\d/.test(m[3]) ? m[3] : '';
+  const guacui = !text(store.city) || plain(store.city) === 'guacui';
+  const known = guacui && name ? matchStreet(name) : null;
+  if (known) name = known.nome;
+  else if (name && !STREET_TYPE.test(plain(name))) name = '';
+  const line = name ? (number ? `${name}, ${number}` : name) : '';
+  return [line, text(order.neighborhood), city].filter(Boolean).join(', ');
 }
 
 /**
@@ -179,5 +201,5 @@ function receiptData(order, store = {}) {
 
 module.exports = {
   BUSINESS_TIME_ZONE, receiptData, paymentInstructions, isPixConfirmed, forecastOf, etaRanges, summaryOf,
-  splitAddress, mapsUrl, displayPhone, money,
+  splitAddress, mapsUrl, mapsDestination, displayPhone, money,
 };
