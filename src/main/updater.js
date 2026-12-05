@@ -1,6 +1,6 @@
 'use strict';
 
-const CHECK_INTERVAL_MS = 4 * 60 * 60e3;
+const CHECK_INTERVAL_MS = 30 * 60e3;
 
 /**
  * Atualização automática pelo canal da loja (https://media.saboresdasil.com.br/atualizacoes/figrano,

@@ -11,7 +11,7 @@ const { Store } = require('./store');
 const { BotEngine, robotAnswers } = require('./robo/engine');
 const { createStaffCommands, phoneKey, numberKeys } = require('./robo/equipe');
 const { AiResponder } = require('./ia/ai');
-const { menuText, money } = require('./robo/format');
+const { menuText, money, isOpen } = require('./robo/format');
 const { statusAviso, reviewRequest, receivedMessage, awaitingPixMessage, pixConfirmedMessage, delayMessage } = require('./robo/avisos');
 const { createAutoAccept } = require('./auto-accept');
 const { handoffGreeting } = require('./robo/saudacao');
@@ -660,6 +660,7 @@ function publicState() {
   return {
     pausedChats,
     version: app.getVersion(),
+    updateReady: updateReady || null,
     settings: {
       ...settings,
       ai: {
@@ -688,6 +689,8 @@ function publicState() {
 
 const api = {
   'state:get': () => publicState(),
+  // Botão "Atualizar agora" do painel: fecha, instala e reabre (~1 min)
+  'app:installUpdate': () => installUpdate(),
 
   'settings:update': (section, patch) => {
     if (!['store', 'bot', 'app'].includes(section)) throw new Error('Seção inválida.');
@@ -1080,7 +1083,7 @@ function refreshTrayMenu() {
     { label: 'Abrir o Figrano', click: showWindow },
     ...(updateReady ? [{
       label: `Reiniciar e atualizar para a versão ${updateReady}`,
-      click: () => { quitting = true; store?.flush(); updater.install(); },
+      click: () => installUpdate(),
     }] : []),
     { type: 'separator' },
     { label: 'Sair', click: () => { quitting = true; app.quit(); } },
@@ -1094,9 +1097,35 @@ function startAutoUpdate() {
     onReady: (version) => {
       updateReady = version;
       refreshTrayMenu();
-      notify('Atualização pronta', `A versão ${version} será instalada quando o Figrano for fechado.`);
+      if (win && !win.isDestroyed()) win.webContents.send('state:changed', 'update');
+      notify('Atualização pronta', `A versão ${version} instala sozinha com a loja fechada, ou pelo botão "Atualizar agora" no painel.`);
     },
   });
+  // Instala sozinha quando é seguro: loja fechada, nenhum pedido em andamento e ninguém mexendo
+  // no painel há 10 min. O app reabre sozinho em ~1 min, com o WhatsApp conectado.
+  setInterval(() => {
+    if (!updateReady || quitting) return;
+    if (!quietForUpdate()) return;
+    console.log(`[atualização] instalando ${updateReady} sozinha (loja fechada, sem pedidos)`);
+    installUpdate();
+  }, 5 * 60e3).unref();
+}
+
+const ACTIVE_ORDER = new Set(['AWAITING_PIX', 'NEW', 'PREPARING', 'OUT_FOR_DELIVERY', 'READY_FOR_PICKUP']);
+function quietForUpdate(now = new Date()) {
+  const hours = platform ? platform.storeSettings(store.settings.store).weekHours : null;
+  if (!hours || isOpen(hours, now) || isOpen(hours, new Date(now.getTime() + 30 * 60e3))) return false;
+  if ((platform?.orders || []).some((o) => ACTIVE_ORDER.has(o.status))) return false;
+  const { powerMonitor } = require('electron');
+  return powerMonitor.getSystemIdleTime() >= 10 * 60;
+}
+
+function installUpdate() {
+  if (!updateReady || !updater) return false;
+  quitting = true;
+  store?.flush();
+  updater.install();
+  return true;
 }
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
