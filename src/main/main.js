@@ -353,6 +353,22 @@ function onWhatsappMessage(msg) {
   receiveQueue.push(() => diag.medir('resposta_robo', () => respond(chatId, msg))).catch((error) => console.error('[robô] falha ao processar mensagem:', error));
 }
 
+/** Aviso no(s) número(s) pessoal(is) da Sil, cadastrados em Ajustes → Robô. */
+function notifyOwnerPhone(text) {
+  if (!whatsapp?.ready) return;
+  const numbers = String(store.settings.bot.ownerNumbers || '').split(/[\n,;]+/).map((n) => n.replace(/\D/g, '')).filter((n) => n.length >= 10);
+  for (const number of numbers) {
+    chatIdFromPhone(number.length <= 11 ? `55${number}` : number)
+      .then((id) => id && sendToChat(id, [text], { respectsPause: false }))
+      .catch((error) => console.error('[sil] aviso no celular falhou:', error?.message || error));
+  }
+}
+
+function displayPhoneOf(phone) {
+  const d = String(phone || '').replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '');
+  return d.length === 11 ? `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}` : d.length === 10 ? `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}` : d || 'sem número';
+}
+
 /** Quem da equipe mandou: { role: 'dona' } ou { role: 'entregador', courier }; cliente → null. */
 function staffOf(msg) {
   if (!platform) return null;
@@ -431,6 +447,11 @@ async function respond(chatId, msg) {
         motive: `Pergunta para você: "${effect.text}"`, priority: 'medium',
       });
       notify(`Pergunta para você: ${effect.name || 'cliente'}`, effect.text, 'handoffs');
+      // Também no celular pessoal da Sil (Ajustes → Robô), para ela ver mesmo longe do PC
+      notifyOwnerPhone(`📩 Mensagem para você de *${msg.name || effect.name || 'cliente'}* (${displayPhoneOf(msg.phone)}):
+"${effect.text}"
+
+Responda pelo WhatsApp da loja.`);
     } else if (effect.type === 'festa_lead') {
       if (effect.first) alertSound('sil');
       store.addHandoff({

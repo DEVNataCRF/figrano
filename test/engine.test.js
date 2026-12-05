@@ -239,7 +239,7 @@ test('mensagem livre vai para a IA quando disponível e cai nas regras se ela fa
   ai.reply = async () => { throw new Error('sem rede'); };
   out = await say('e pra criança, o que você indica por aí?');
   assert.equal(out.effects[0].type, 'ai_error');
-  assert.match(out.replies[0], /Responda com o número/);
+  assert.match(out.replies[0], /passar sua mensagem para a equipe/);
 });
 
 test('conversa @lid usa o telefone informado pelo WhatsApp, não o número interno', async () => {
@@ -369,7 +369,7 @@ test('conversa da Lara: Pix na maquininha, sem repetir a saudação e "chamar a 
   assert.match(chave.replies[0], /sem precisar de chave/);
   const outra = await say('minha filha que vai receber, tudo bem?');
   assert.doesNotMatch(outra.replies.join('\n'), /Que bom ter você por aqui/);
-  assert.match(outra.replies[0], /deixar com a Sil/);
+  assert.match(outra.replies[0], /passar sua mensagem para a Sil/);
   assert.ok(outra.effects.some((e) => e.type === 'question_for_sil'));
   const oi = await say('oi');
   assert.match(oi.replies[0], /Oi de novo/);
@@ -396,6 +396,15 @@ test('cliente com pedido em andamento: pedido de mudança vai para a Sil, sem sa
   store.lastOrderOf = () => ({ number: 7, status: 'preparing' });
   const out = await engine.handle({ chatId: '5528999990001@c.us', name: 'Yass', type: 'chat', text: 'Vcs podem adicionar mais um molho de Maionese' });
   assert.doesNotMatch(out.replies.join('\n'), /Que bom ter você por aqui/);
-  assert.match(out.replies[0], /deixar com a Sil/);
+  assert.match(out.replies[0], /passar sua mensagem para a Sil/);
   assert.ok(out.effects.some((e) => e.type === 'question_for_sil'));
+});
+
+test('áudio da família (assunto que não é pedido) vai para a Sil, sem saudação', async () => {
+  const { store, say } = setup();
+  store.updateSettings('store', { ownerName: 'Sil' });
+  const out = await say('mãe, chega mais cedo hoje que eu preciso sair com o carro');
+  assert.doesNotMatch(out.replies.join('\n'), /Que bom ter você por aqui/);
+  assert.match(out.replies[0], /passar sua mensagem para a Sil/);
+  assert.ok(out.effects.some((e) => e.type === 'question_for_sil' && /mais cedo/.test(e.text)));
 });
