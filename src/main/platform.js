@@ -14,6 +14,7 @@ const { etaRanges } = require('./comanda-dados');
  */
 
 const POLL_MS = 5000;
+const QUOTES_POLL_MS = 60e3; // orçamento de buffet novo: aviso no celular de quem atende
 const HEARTBEAT_MS = 30000;
 const MENU_REFRESH_MS = 60000;
 const LINK_TTL_MS = 3 * 24 * 60 * 60e3;
@@ -242,6 +243,7 @@ class Platform {
     this.timers.push(setInterval(() => this.heartbeat(), HEARTBEAT_MS));
     this.timers.push(setInterval(() => this.refreshMenu(), MENU_REFRESH_MS));
     this.timers.push(setInterval(() => this.pollLoginCodes(), POLL_MS));
+    this.timers.push(setInterval(() => this.pollQuotes(), QUOTES_POLL_MS));
     this.heartbeat();
     this.refreshMenu();
     this.pollOrders();
@@ -363,6 +365,23 @@ class Platform {
       if (error?.status !== 404) this.fail(error);
     } finally {
       this.pollingCodes = false;
+    }
+  }
+
+  /**
+   * Orçamentos de buffet em aberto ainda sem resposta (NEW): o main avisa no celular de quem
+   * atende os que ainda não avisou. Sem acesso a orçamentos (conta sem permissão): fica quieto.
+   */
+  async pollQuotes() {
+    if (!this.getToken() || this.pollingQuotes) return;
+    this.pollingQuotes = true;
+    try {
+      const quotes = await this.request('GET', '/quotes?status=NEW&history=1');
+      this.onEvent({ type: 'quotes_new', quotes: Array.isArray(quotes) ? quotes : [] });
+    } catch (error) {
+      if (![401, 403, 404].includes(error?.status)) console.error('[orçamentos] não consegui olhar:', error?.message || error);
+    } finally {
+      this.pollingQuotes = false;
     }
   }
 

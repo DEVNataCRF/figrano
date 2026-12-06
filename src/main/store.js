@@ -90,6 +90,7 @@ function defaultData() {
     links: {}, // código do link da página -> conversa do WhatsApp
     reviews: {}, // conversa -> pedido esperando a nota do cliente
     gifts: {}, // conversa -> pedido 100, 200... esperando a escolha do brinde
+    notifiedQuotes: [], // orçamentos de buffet já avisados no celular de quem atende
     orderStatus: {}, // pedido -> último status já avisado ao cliente (sobrevive a reiniciar o app)
     sessions: {}, // conversa em andamento (carrinho, etapa, endereço): sobrevive a reiniciar o app
     recentAddresses: [], // endereços de pedidos confirmados (dica para entender áudio)
@@ -397,6 +398,20 @@ class Store {
     if (before === next) return;
     this.data.orderStatus = map;
     this.changed('orderStatus');
+  }
+
+  // ------------------------------------------------------- orçamentos avisados
+
+  notifiedQuotes() {
+    return [...(this.data.notifiedQuotes || [])];
+  }
+
+  /** Marca o orçamento como avisado (guarda os 200 últimos). */
+  rememberNotifiedQuote(id) {
+    const list = (this.data.notifiedQuotes || []).filter((x) => x !== id);
+    list.push(id);
+    this.data.notifiedQuotes = list.slice(-200);
+    this.changed('notifiedQuotes');
   }
 
   // ----------------------------------------------------------------- reviews

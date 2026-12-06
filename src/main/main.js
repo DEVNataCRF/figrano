@@ -10,6 +10,7 @@ const os = require('node:os');
 const { Store } = require('./store');
 const { BotEngine, robotAnswers } = require('./robo/engine');
 const { createStaffCommands, phoneKey, numberKeys } = require('./robo/equipe');
+const { quotesToNotify, quoteAlert } = require('./robo/orcamentos');
 const { AiResponder } = require('./ia/ai');
 const { menuText, money, isOpen } = require('./robo/format');
 const { statusAviso, reviewRequest, receivedMessage, awaitingPixMessage, pixConfirmedMessage, delayMessage } = require('./robo/avisos');
@@ -385,6 +386,29 @@ function notifyOwnerPhone(text) {
   }
 }
 
+/** Orçamento de buffet novo → WhatsApp de quem atende, um aviso por orçamento (só marca se enviou). */
+async function notifyNewQuotes(quotes) {
+  if (!whatsapp?.ready) return;
+  const numbers = String(store.settings.bot.ownerNumbers || '').split(/[\n,;]+/).map((n) => n.replace(/\D/g, '')).filter((n) => n.length >= 10);
+  if (!numbers.length) return;
+  const ownerName = platform?.storeSettings(store.settings.store).ownerName || '';
+  for (const quote of quotesToNotify(quotes, store.notifiedQuotes())) {
+    let sent = 0;
+    for (const number of numbers) {
+      try {
+        const id = await chatIdFromPhone(number.length <= 11 ? `55${number}` : number);
+        if (id) sent += (await sendToChat(id, [quoteAlert(quote, { ownerName })], { respectsPause: false }))?.sent || 0;
+      } catch (error) {
+        console.error('[orçamentos] aviso no celular falhou:', error?.message || error);
+      }
+    }
+    if (sent > 0) {
+      store.rememberNotifiedQuote(quote.id);
+      console.log(`[orçamentos] avisado no celular: ${quote.protocol}`);
+    }
+  }
+}
+
 function displayPhoneOf(phone) {
   const d = String(phone || '').replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '');
   return d.length === 11 ? `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}` : d.length === 10 ? `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}` : d || 'sem número';
@@ -528,6 +552,10 @@ async function onPlatformEvent(event) {
   const push = (topic) => { if (win && !win.isDestroyed()) win.webContents.send('state:changed', topic); };
   if (event.type === 'orders' || event.type === 'menu' || event.type === 'session' || event.type === 'connection') {
     push(event.type);
+    return;
+  }
+  if (event.type === 'quotes_new') {
+    await notifyNewQuotes(event.quotes);
     return;
   }
   if (event.type === 'login_code') {
