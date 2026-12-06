@@ -18,7 +18,8 @@ const natal = {
   eventAddressSnapshot: 'Retirada no local',
   estimatedTotal: 235,
   customerNotes: 'Encomenda de Natal (Ceia de Natal)',
-  items: [{ nameSnapshot: 'Ceia de Natal', quantity: 1 }],
+  requiredDepositAmount: 117.5,
+  items: [{ nameSnapshot: 'Ceia de Natal', quantity: 1, productId: 'p-natal' }],
 };
 
 test('avisa só orçamento novo, ainda não avisado e recente, do mais antigo ao mais novo', () => {
@@ -50,4 +51,12 @@ test('sem nome de quem atende e com entrega no endereço do evento', () => {
   assert.match(text, /^🎉 Chegou um orçamento/);
   assert.match(text, /📍 Rua A, 10 - Centro/);
   assert.doesNotMatch(text, /📝/);
+});
+
+test('encomenda de Natal: outro título, entrada e manda confirmar em Buffet → Natal (não proposta)', () => {
+  const text = quoteAlert(natal, { ownerName: 'Sil', natalIds: ['p-natal'] });
+  assert.match(text, /^🎄 Sil, chegou uma encomenda de Natal: \*ORC-2026-0001\*/);
+  assert.match(text, /Total: R\$ 235,00 · entrada: R\$ 117,50/);
+  assert.match(text, /Buffet → Natal/);
+  assert.doesNotMatch(text, /proposta/);
 });

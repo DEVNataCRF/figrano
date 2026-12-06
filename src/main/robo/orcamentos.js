@@ -37,8 +37,19 @@ function quotesToNotify(quotes, notified, now = Date.now()) {
     .sort((a, b) => new Date(a.createdAt || 0) - new Date(b.createdAt || 0));
 }
 
-/** Texto do aviso: quem pediu, quando, quantas pessoas, onde, valor estimado e o recado do cliente. */
-function quoteAlert(quote, { ownerName = '' } = {}) {
+/** Encomenda de Natal: algum item é do cardápio de Natal (ids vindos de GET /public/natal). */
+function isNatalQuote(quote, natalIds) {
+  const ids = new Set(natalIds || []);
+  return ids.size > 0 && (quote.items || []).some((i) => i.productId && ids.has(i.productId));
+}
+
+/**
+ * Texto do aviso: quem pediu, quando, quantas pessoas, onde, valor e o recado do cliente.
+ * Natal tem outro caminho: o site já mostrou o Pix da entrada; a Sil confirma em Buffet → Natal
+ * quando a entrada chega (não manda proposta).
+ */
+function quoteAlert(quote, { ownerName = '', natalIds = [] } = {}) {
+  const natal = isNatalQuote(quote, natalIds);
   const name = String(quote.customer?.name || '').trim() || 'Cliente';
   const phone = displayPhone(quote.customer?.phoneWhatsapp);
   const day = eventDay(quote.requestedEventDate);
@@ -52,18 +63,24 @@ function quoteAlert(quote, { ownerName = '' } = {}) {
   const notes = String(quote.customerNotes || '').trim();
   const owner = String(ownerName || '').trim();
   return [
-    `🎉 ${owner ? `${owner}, chegou` : 'Chegou'} um orçamento de buffet: *${quote.protocol || 'novo'}*`,
+    natal
+      ? `🎄 ${owner ? `${owner}, chegou` : 'Chegou'} uma encomenda de Natal: *${quote.protocol || 'nova'}*`
+      : `🎉 ${owner ? `${owner}, chegou` : 'Chegou'} um orçamento de buffet: *${quote.protocol || 'novo'}*`,
     '',
     `👤 ${name}${phone ? ` · ${phone}` : ''}`,
     ...(when || guests ? [`📅 ${[when, guests ? `${guests} pessoas` : ''].filter(Boolean).join(' · ')}`] : []),
     place,
     ...(items.length ? ['', '📦 Itens:', ...items, ...more] : []),
     '',
-    `💰 Estimativa: ${money(quote.estimatedTotal)}`,
+    natal
+      ? `💰 Total: ${money(quote.estimatedTotal)}${Number(quote.requiredDepositAmount) > 0 ? ` · entrada: ${money(quote.requiredDepositAmount)}` : ''}`
+      : `💰 Estimativa: ${money(quote.estimatedTotal)}`,
     ...(notes ? ['', `📝 "${notes.slice(0, 400)}"`] : []),
     '',
-    'Veja e mande a proposta no painel, em Buffet → Orçamentos.',
+    natal
+      ? 'O site já mostrou o Pix da entrada para a cliente. Quando o pagamento chegar, confirme no painel, em Buffet → Natal.'
+      : 'Veja e mande a proposta no painel, em Buffet → Orçamentos.',
   ].join('\n');
 }
 
-module.exports = { quotesToNotify, quoteAlert, MAX_AGE_MS };
+module.exports = { quotesToNotify, quoteAlert, isNatalQuote, MAX_AGE_MS };

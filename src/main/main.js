@@ -392,12 +392,13 @@ async function notifyNewQuotes(quotes) {
   const numbers = String(store.settings.bot.ownerNumbers || '').split(/[\n,;]+/).map((n) => n.replace(/\D/g, '')).filter((n) => n.length >= 10);
   if (!numbers.length) return;
   const ownerName = platform?.storeSettings(store.settings.store).ownerName || '';
+  const natalIds = (platform?.natal?.items || []).map((i) => i.id);
   for (const quote of quotesToNotify(quotes, store.notifiedQuotes())) {
     let sent = 0;
     for (const number of numbers) {
       try {
         const id = await chatIdFromPhone(number.length <= 11 ? `55${number}` : number);
-        if (id) sent += (await sendToChat(id, [quoteAlert(quote, { ownerName })], { respectsPause: false }))?.sent || 0;
+        if (id) sent += (await sendToChat(id, [quoteAlert(quote, { ownerName, natalIds })], { respectsPause: false }))?.sent || 0;
       } catch (error) {
         console.error('[orçamentos] aviso no celular falhou:', error?.message || error);
       }
