@@ -477,6 +477,8 @@ class Platform {
       source: { SITE: 'online', WHATSAPP: 'bot', COUNTER: 'manual' }[order.source] || 'bot',
       createdAt: new Date(order.createdAt).getTime(),
       acceptedAt: order.acceptedAt || null,
+      dispatchedAt: order.dispatchedAt || null,
+      completedAt: order.completedAt || null,
       courier: order.courier ? { id: order.courier.id, name: order.courier.name, phone: String(order.courier.phone || '').replace(/\D/g, '') } : null,
       gift: order.gift || null,
     };

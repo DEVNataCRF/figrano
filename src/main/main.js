@@ -629,6 +629,9 @@ async function onPlatformEvent(event) {
       autoAcceptAndPrint(order).catch((error) => console.error('[sabores] aceite automático falhou:', error));
     }
     const pixConfirmed = event.previous === 'AWAITING_PIX' && order.status === 'new';
+    // Encerrado horas depois de sair (a API fecha sozinha o "saiu" esquecido): o cliente já
+    // recebeu faz tempo; "entregue" e pedido de avaliação agora só incomodariam
+    if (lateDone(order)) { push('orders'); return; }
     // Pix conferido com aceite automático: o resumo "pedido confirmado" (com "Pix pago") já vai em seguida
     const text = pixConfirmed
       ? (autoAccept.enabled() ? null : pixConfirmedMessage(order, messageContext()))
@@ -654,6 +657,12 @@ async function onPlatformEvent(event) {
     }
     push('orders');
   }
+}
+
+/** Pedido dado como entregue 6 h ou mais depois de sair para entrega (encerramento atrasado). */
+function lateDone(order) {
+  if (order.status !== 'done' || !order.dispatchedAt || !order.completedAt) return false;
+  return new Date(order.completedAt).getTime() - new Date(order.dispatchedAt).getTime() >= 6 * 60 * 60e3;
 }
 
 /** Mensagem para o entregador: pedido, cliente, endereço, rota e o que cobrar (mesmas regras da comanda). */
