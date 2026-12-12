@@ -214,11 +214,12 @@ function alertSound(kind) {
   win?.webContents.send('alert', kind);
 }
 
-function notify(title, body, target) {
+function notify(title, body, target, { persistente = false } = {}) {
   // Com a Sil em outra janela, o ícone pisca na barra de tarefas até ela voltar ao app
   if (win && !win.isDestroyed() && !win.isFocused()) win.flashFrame(true);
   if (SMOKE || !Notification.isSupported()) return;
-  const notification = new Notification({ title, body, icon: appIcon(128) });
+  // persistente: fica na tela até a Sil clicar ou fechar (não some sozinho)
+  const notification = new Notification({ title, body, icon: appIcon(128), ...(persistente ? { timeoutType: 'never' } : {}) });
   notification.on('click', () => {
     showWindow();
     if (target) win?.webContents.send('navigate', target);
@@ -1208,6 +1209,24 @@ function startHealthChecks() {
   setInterval(check, 60e3).unref();
 }
 
+/**
+ * Na hora de fechar (23:00 na Sil), avisa se ficou pedido sem marcar como entregue.
+ * Clicar na notificação abre Pedidos.
+ */
+function startDeliveredReminder() {
+  const { pedidosSemEntregue, textoLembrete, criarRelogio } = require('./lembrete-entrega');
+  const tick = criarRelogio(() => (platform ? platform.storeSettings(store.settings.store).weekHours : null));
+  const check = () => {
+    if (!tick()) return;
+    const aviso = textoLembrete(pedidosSemEntregue(platform?.orders));
+    if (!aviso) return;
+    console.log(`[lembrete] ${aviso.title}`);
+    notify(aviso.title, aviso.body, 'orders', { persistente: true });
+  };
+  check();
+  setInterval(check, 30e3).unref();
+}
+
 /** Teste de fumaça: abre o painel, salva uma captura e confere se a página carregou. */
 async function smokeTest() {
   try {
@@ -1378,6 +1397,7 @@ if (!app.requestSingleInstanceLock()) {
       startAutoUpdate();
       platform.restore();
       startHealthChecks();
+      startDeliveredReminder();
     }
   });
 
