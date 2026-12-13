@@ -7,6 +7,10 @@
 //   1. suba a versão no package.json ("version": "0.1.1")
 //   2. npm run release      (testes + instalador + esta publicação)
 //
+// Depois de no ar, apaga do canal os instaladores além das 2 últimas versões (a anterior fica:
+// é dela que os PCs baixam só a diferença). A lista do que existe fica em versoes.json no canal,
+// porque o wrangler não lista o bucket.
+//
 // Ordem importa: o instalador e o .blockmap sobem antes; o latest.yml (que anuncia a versão)
 // por último, sem cache, para nenhum PC ver a versão nova antes de o arquivo existir.
 const { execFileSync } = require('node:child_process');
@@ -28,6 +32,16 @@ function comparar(a, b) {
   return 0;
 }
 
+const MANTER = 2;
+
+/** Do que já está no canal + a versão nova: o que fica (as MANTER mais novas) e o que sai. */
+function limparVersoes(publicadas, versao, manter = MANTER) {
+  const todas = [...new Set([...(Array.isArray(publicadas) ? publicadas : []), versao])].sort(comparar);
+  const fica = todas.slice(-manter);
+  if (!fica.includes(versao)) fica.splice(0, 1, versao);
+  return { manter: fica.sort(comparar), apagar: todas.filter((v) => !fica.includes(v)) };
+}
+
 async function main() {
   const versao = pkg.version;
   const latest = fs.readFileSync(path.join(dist, 'latest.yml'), 'utf8');
@@ -41,8 +55,9 @@ async function main() {
   const publicada = /version: (\S+)/.exec(atual)?.[1];
   if (publicada && comparar(versao, publicada) < 0) throw new Error(`O canal já tem a ${publicada}; esta é a ${versao}. Suba a versão no package.json.`);
 
-  const put = (arquivo, tipo, cache) => {
-    execFileSync(process.execPath, [wrangler, 'r2', 'object', 'put', `${BUCKET}/${PREFIXO}/${arquivo}`, '--file', path.join(dist, arquivo), '--content-type', tipo, '--cache-control', cache, '--remote'], { cwd: path.resolve(root, '../apps/api-worker'), stdio: 'pipe' });
+  const r2 = (...args) => execFileSync(process.execPath, [wrangler, 'r2', 'object', ...args, '--remote'], { cwd: path.resolve(root, '../apps/api-worker'), stdio: 'pipe' });
+  const put = (arquivo, tipo, cache, origem = path.join(dist, arquivo)) => {
+    r2('put', `${BUCKET}/${PREFIXO}/${arquivo}`, '--file', origem, '--content-type', tipo, '--cache-control', cache);
     console.log(`  enviado: ${arquivo}`);
   };
   console.log(`Publicando a versão ${versao} (antes: ${publicada || 'nenhuma'})...`);
@@ -57,9 +72,30 @@ async function main() {
   const tamanho = fs.statSync(path.join(dist, instalador)).size;
   if (!head.ok || Number(head.headers.get('content-length')) !== tamanho) throw new Error(`Instalador público com problema (${head.status}).`);
   console.log(`✓ Versão ${versao} no ar em ${URL_BASE} (${(tamanho / 1e6).toFixed(1)} MB). Os PCs instalam em até 4 h.`);
+
+  // Limpeza: só depois de a versão nova estar conferida. Falha aqui não desfaz a publicação.
+  try {
+    const lista = await fetch(`${URL_BASE}/versoes.json?t=${Date.now()}`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : [])).catch(() => []);
+    const { manter, apagar } = limparVersoes(lista, versao);
+    for (const v of apagar) {
+      for (const f of [`SaboresDaSil-Setup-${v}.exe`, `SaboresDaSil-Setup-${v}.exe.blockmap`]) {
+        try { r2('delete', `${BUCKET}/${PREFIXO}/${f}`); console.log(`  apagado: ${f}`); } catch { console.warn(`  (não apaguei ${f}: talvez já não exista)`); }
+      }
+    }
+    const tmp = path.join(dist, 'versoes.json');
+    fs.writeFileSync(tmp, JSON.stringify(manter));
+    put('versoes.json', 'application/json', 'no-cache, max-age=0', tmp);
+    console.log(`✓ Canal com as versões ${manter.join(' e ')}${apagar.length ? ` (apagadas: ${apagar.join(', ')})` : ''}.`);
+  } catch (error) {
+    console.warn(`⚠ Versão publicada, mas a limpeza das antigas falhou: ${error.message}`);
+  }
 }
 
-main().catch((error) => {
-  console.error(`✗ ${error.message}`);
-  process.exit(1);
-});
+module.exports = { limparVersoes };
+
+if (require.main === module) {
+  main().catch((error) => {
+    console.error(`✗ ${error.message}`);
+    process.exit(1);
+  });
+}
